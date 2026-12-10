@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>RFID背景と音 BLE v1.1</title>
+<!--
+  RFID背景と音 BLE v1.1（2026-12-10）
+  v1.1：ブルーボードを名前でなく送り口（サービスUUID）で探す。iPad は前につないだボードの古い名前（SchooMy_001 など）を覚えていて、
+        名前で探すと選ぶ画面に出ないことがあるため。SchooMy で始まる名前のボードも出す
+  iPad の Bluefy で開く。ブルーボード（SchooMy_RFID・ファームウェア SchooMy_RFID_BLE）と Bluetooth でつなぐ。
+  絵はずっと出しておき、タグ 047BB908C22A81 を読むと音を鳴らす（かざすたびに頭から）。
+  ブルーボードは読んだUIDを1行ずつ送る（例 "047BB908C22A81\n"）。
+  iPad は最初のタップがないと音を鳴らせないので、「ボードにつなぐ」を押したときに音の準備もする。
+  パソコンで試すとき：キーボードの S で音を鳴らす
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webkit-user-select: none; user-select: none; }
+  /* 絵は縦横比を変えず、画面に収まる大きさで真ん中に出す */
+  #scene { position: fixed; inset: 0; background: #000 url("aoshida.jpg") center / contain no-repeat; }
+  #connect {
+    position: fixed; right: 16px; bottom: 16px; z-index: 10;
+    font: 16px "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif;
+    padding: 10px 18px; border: 0; border-radius: 8px; background: rgba(255,255,255,.85); color: #222;
+  }
+  #connect.done { display: none; }
+  #dot {
+    position: fixed; right: 18px; bottom: 18px; width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,.4); z-index: 10; display: none;
+  }
+  #dot.on { display: block; }
+  #msg {
+    position: fixed; right: 16px; bottom: 64px; z-index: 10; max-width: 70vw;
+    font: 15px "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif; color: #222;
+    background: rgba(255,255,255,.85); border-radius: 8px; padding: 8px 12px;
+    display: none; white-space: pre-line;
+  }
+  #msg.show { display: block; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<audio id="sound" src="maimovie_30.m4a" preload="auto" playsinline></audio>
+<button id="connect">ボードにつなぐ</button>
+<div id="dot"></div>
+<div id="msg"></div>
+<script>
+// ---- 設定 -------------------------------------------------------------
+const SOUND_UID = '047BB908C22A81';                        // このタグで音を鳴らす
+const SVC_UUID = '6e400001-b5b3-f393-e0a9-e50e24dcca9e';   // ブルーボードの送り口（ファームウェアと同じ）
+const TX_UUID  = '6e400003-b5b3-f393-e0a9-e50e24dcca9e';
+
+const au = document.getElementById('sound');
+
+// ---- 音を鳴らす（かざすたびに頭から） ------------------------------------------
+function playSound() {
+  au.currentTime = 0;
+  au.play().catch(() => say('音を鳴らせませんでした。画面を一度タップしてから、もう一度かざしてください', 4000));
+}
+
+// iPad はタップした瞬間にしか音の再生を始められないので、タップのたびに無音で一度鳴らして止めておく
+function unlockSound() {
+  if (!au.paused) return;
+  au.muted = true;
+  au.play().then(() => { au.pause(); au.currentTime = 0; au.muted = false; })
+           .catch(() => { au.muted = false; });
+}
+addEventListener('touchend', unlockSound);
+addEventListener('click', unlockSound);
+
+// ---- 右下の小さな知らせ ----------------------------------------------------
+let msgTimer = null;
+function say(text, ms) {
+  const el = document.getElementById('msg');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(msgTimer);
+  if (ms) msgTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+// ---- ブルーボードとつなぐ（Web Bluetooth・iPad は Bluefy） ----------------------------
+let buf = '';
+function onData(e) {
+  buf += new TextDecoder().decode(e.target.value);
+  let n;
+  while ((n = buf.indexOf('\n')) >= 0) {
+    const line = buf.slice(0, n).trim();
+    buf = buf.slice(n + 1);
+    if (!line) continue;
+    const m = line.match(/([0-9A-Fa-f]{8,20})$/);
+    if (!m) { say('受信：' + line, 4000); continue; }
+    const uid = m[1].toUpperCase();
+    if (uid === SOUND_UID) { document.getElementById('msg').classList.remove('show'); playSound(); }
+    else say('別のタグです：' + uid, 3000);
+  }
+}
+
+function disconnected() {
+  say('ブルーボードとの接続が切れました。もう一度つないでください');
+  document.getElementById('connect').classList.remove('done');
+  document.getElementById('dot').classList.remove('on');
+}
+
+async function connect() {
+  unlockSound();
+  if (!navigator.bluetooth) { say('Bluetooth が使えないブラウザです。\niPad では Bluefy で開いてください'); return; }
+  let device;
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [SVC_UUID] }, { namePrefix: 'SchooMy' }],
+      optionalServices: [SVC_UUID],
+    });
+  } catch (e) { say('ブルーボードが選ばれませんでした', 4000); return; }
+  try {
+    device.addEventListener('gattserverdisconnected', disconnected);
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SVC_UUID);
+    const tx = await svc.getCharacteristic(TX_UUID);
+    await tx.startNotifications();
+    tx.addEventListener('characteristicvaluechanged', onData);
+  } catch (e) {
+    say('つなげませんでした。ブルーボードの電源を入れ直して、もう一度。\n（' + e.message + '）');
+    return;
+  }
+  say('つながりました。タグをかざしてください', 4000);
+  document.getElementById('connect').classList.add('done');
+  document.getElementById('dot').classList.add('on');
+}
+document.getElementById('connect').addEventListener('click', connect);
+
+// パソコンで試すとき：キーボードの S
+addEventListener('keydown', e => { if (e.key === 's' || e.key === 'S') playSound(); });
+</script>
+</body>
+</html>
