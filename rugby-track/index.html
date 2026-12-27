@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ラグビーの軌跡 v2.2（2026-12-27） -->
+<!-- ラグビーの軌跡 v2.3（2026-12-27） -->
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ラグビーの軌跡</title>
 <style>
@@ -207,21 +207,29 @@ function check(i){                                                       // そ�
   return{k:'ok',t:'つながっています',d:'',p:OK};
 }
 const conBtn=(x,y,w)=>btn(x,y,w,busy?'つないでいます':board?'接続を切る':'スクーミーに接続','connect',board?'transparent':YEL,board?'#fff':INK,60);
+// いま届いている値。3秒より古くなったら「--」にして、古い数字を残さない。届いていない値（GPSがまだのときの0など）は出さない
+const hms=t=>new Date(t*1000).toLocaleTimeString('ja-JP',{hour:'numeric',minute:'2-digit',second:'2-digit'});
+function got1(i){const z=P[i].L[P[i].L.length-1],v=z&&P[i].raw[P[i].raw.length-1][3],live=!!board&&z&&now()-z.t<=OLD,g=live&&z.ok;
+  return{lat:g?z.lat.toFixed(6):'--',lng:g?z.lng.toFixed(6):'--',spd:g?v.spd.toFixed(2):'--',abs:live&&v.abs?v.abs.toFixed(2):'--',t:z?hms(z.t):'--',ago:z?mj(Math.max(0,now()-z.t))+'前':'',
+    more:live?Object.entries(v).filter(a=>!['spd','abs','no','sid','seq'].includes(a[0])).map(a=>a[0]+' '+a[1]).join('　'):''}}
+function vNow(i){const q=got1(i),y=600,c=(x,yy,l,v,u='')=>j(x,yy,l,17,'#fff')+n(x+(l.length*17+12),yy+2,v,32,'#fff')+(u&&v!=='--'?j(x+(l.length*17+12)+v.length*15.5+6,yy,u,17,'#fff'):'');
+  return r(0,y,800,134,DK)+j(28,y+32,'いま届いている値',18,YEL,900)+(q.more?j(772,y+32,q.more,17,'#fff',700,'end'):'')
+    +c(28,y+74,'緯度',q.lat)+c(290,y+74,'経度',q.lng)+c(28,y+116,'速さ',q.spd,'km/h')+c(290,y+116,'加速度',q.abs,'G')+j(530,y+74,'最後に届いた',17,'#fff')+n(530,y+118,q.t,32,'#fff')+(q.ago?j(650,y+116,q.ago,20,'#fff',900):'')}
 function vTest(){return many?vTest5():vTest1()}
 function vTest1(){
   const i=solo(),L=real(i)?P[i].L:[],c=check(i),z=L[L.length-1];let o='';for(let k=0;k<8;k++)o+=r(k*100,0,100,H,k%2?G1:G2);
   const pr=proj(),R=L.slice(Math.max(0,idx(L,Math.max(linkAt,now()-300)))),A=drawn(R),Q=A.map(pr);let x0=-8,x1=8,y0=-8,y1=8;const b=Q[0]||[0,0];
   for(const a of Q){x0=Math.min(x0,a[0]-b[0]-4);x1=Math.max(x1,a[0]-b[0]+4);y0=Math.min(y0,a[1]-b[1]-4);y1=Math.max(y1,a[1]-b[1]+4)}
-  const m=Math.min(700/(x1-x0),420/(y1-y0)),cx=400-(x0+x1)/2*m,cy=484+(y0+y1)/2*m,sp=[2,5,10,20,50,100,200].find(d=>d*m>=70)||500,g={X:a=>cx+(a[0]-b[0])*m,Y:a=>cy-(a[1]-b[1])*m};
+  const m=Math.min(700/(x1-x0),310/(y1-y0)),cx=400-(x0+x1)/2*m,cy=418+(y0+y1)/2*m,sp=[2,5,10,20,50,100,200].find(d=>d*m>=70)||500,g={X:a=>cx+(a[0]-b[0])*m,Y:a=>cy-(a[1]-b[1])*m};
   const walk=A.some(a=>{const p=pr(a);return Math.hypot(p[0]-b[0],p[1]-b[1])>=8});
-  if(Q.length){o+='<clipPath id="t"><rect x="0" y="236" width="800" height="498"/></clipPath><g clip-path="url(#t)">';
+  if(Q.length){o+='<clipPath id="t"><rect x="0" y="236" width="800" height="364"/></clipPath><g clip-path="url(#t)">';
     for(let k=1;k<=6;k++){const d=k*sp;o+=`<circle cx="${cx}" cy="${cy}" r="${d*m}" fill="none" stroke="${LN}" stroke-width="1.5" stroke-dasharray="3 7" opacity=".8"/>`;if(cx+d*m<745)o+=n(cx+d*m+6,cy-6,d+'m',20,LN)}
     o+=path(g,R,pr,YEL,8)+`<circle cx="${cx}" cy="${cy}" r="11" fill="#fff" stroke="${INK}" stroke-width="3"/>`;const e=Q[Q.length-1];if(z.ok&&now()-z.t<=OLD)o+=mark(g.X(e),g.Y(e),i,24);o+='</g>'}
   o+=r(0,82,800,154,DK)+bar(0);
   const all=c.k==='ok'&&walk,big=!board&&!L.length?'ボードをつなぎます':c.k==='ok'?(all?'準備ができました':'10歩あるいてください'):c.t,
     next=!board&&!L.length?['ボードの電源を入れて、黄色いボタンを押します','一覧に出る「SchooMy_Rugby」を選びます']:c.k==='ok'?(all?['次の画面で「練習を始める」を押します']:['ボードを持って歩くと、ここに線が出ます']):[c.d.replaceAll('|','')];
   o+=j(28,142,big,34,'#fff',900);next.forEach((t,k)=>o+=j(28,180+k*30,t,20,'#fff',700));if(say&&!board)o+=j(28,210+(next.length>1?18:0),say,17,YEL,900);
-  o+=r(0,734,800,100,DK)+conBtn(28,754,260)+(all?btn(308,754,220,'練習中へ','golive',YEL,INK,60):'');
+  o+=vNow(i)+r(0,734,800,100,DK)+conBtn(28,754,260)+(all?btn(308,754,220,'練習中へ','golive',YEL,INK,60):'');
   const got=board&&L.length&&c.k!=='far',rows=[['つながり',got?'':c.k==='far'?c.d:board?c.d:'黄色いボタンを押す',got?OK:c.k==='far'||c.k==='cut'||(board&&c.p===FIX)?FIX:board?WAIT:YET],
     ['加速度センサー',c.k==='acc'?'左上のコネクターを差し直す':'',!got?YET:c.k==='acc'?FIX:OK],
     ['GPS',c.k==='gps'?c.d:'',!got||c.k==='acc'?YET:c.k==='gps'?c.p:OK],
@@ -239,7 +247,7 @@ function vTest5(){
   if(sm)o+=tag(28,560)+j(82,560,`${sm}人は作った数字です`,17,'#fff');
   if(say)o+=j(28,610,say.slice(0,20),17,YEL,900)+j(28,636,say.slice(20),17,YEL,900);
   o+=r(0,658,440,176,DK)+(!real0&&!bad.length&&ok?conBtn(28,678,184)+btn(228,678,184,'練習中へ','golive',YEL,INK,60):conBtn(28,678,384))+(sm||!smp?btn(28,758,384,smp?'見本を消す（本物だけにする）':'見本を出す','smp'):'');
-  A.forEach((c,i)=>{const y=82+i*150;if(i)o+=r(464,y,706,1.5,RL);const S=c.k==='smp',q=S?16:0;o+=mark(498,y+75,i,30)+j(546,y+68+q,'選手'+(i+1),26,INK,900)+(S?tag(546+92,y+66+q):'')+j(546,y+104,c.t,18,c.p===FIX?BD:INK,700)+(c.d?j(546,y+132,'→ '+c.d.replaceAll('|',''),18,INK,900):'')+(S?'':pill(1084,y+56,...c.p))});
+  A.forEach((c,i)=>{const y=82+i*150;if(i)o+=r(464,y,706,1.5,RL);const S=c.k==='smp',q=S?16:0;o+=mark(498,y+75,i,30)+j(546,y+68+q,'選手'+(i+1),26,INK,900)+(S?tag(546+92,y+66+q):'')+j(546,y+104,c.t+(c.k==='ok'?`　${got1(i).t}に届いた`:''),18,c.p===FIX?BD:INK,700)+(c.k==='ok'?(q=>j(546,y+132,`緯度 ${q.lat}　経度 ${q.lng}　速さ ${q.spd}km/h　加速度 ${q.abs}G`,17,INK,700))(got1(i)):'')+(c.d?j(546,y+132,'→ '+c.d.replaceAll('|',''),18,INK,900):'')+(S?'':pill(1084,y+56,...c.p))});
   return o;
 }
 
