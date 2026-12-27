@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ラグビーの軌跡 v2.5（2026-12-27） -->
+<!-- ラグビーの軌跡 v2.6（2026-12-27） -->
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ラグビーの軌跡</title>
 <style>
@@ -154,7 +154,7 @@ const f0=n=>Math.round(n).toLocaleString('ja-JP'),mj=t=>{const m=Math.floor(t/60
 const r=(x,y,w,h,f,o='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${o}/>`;
 const j=(x,y,s,z,f=INK,w=700,a='start')=>`<text x="${x}" y="${y}" font-family="Hiragino Sans,Noto Sans JP,Noto Sans CJK JP,sans-serif" font-size="${z}" font-weight="${w}" fill="${f}" text-anchor="${a}">${s}</text>`;
 const n=(x,y,s,z,f=INK,a='start')=>`<text x="${x}" y="${y}" font-family="Num,Avenir Next Condensed,sans-serif" font-size="${z}" font-weight="700" fill="${f}" text-anchor="${a}">${s}</text>`;
-const nu=(x,y,s,z,u,f=INK,uz=18)=>n(x,y,`${s}<tspan dx="7" font-family="Hiragino Sans,Noto Sans JP,Noto Sans CJK JP,sans-serif" font-size="${uz}">${u}</tspan>`,z,f);
+const nu=(x,y,s,z,u,f=INK,uz=18,dx=7)=>n(x,y,`${s}<tspan dx="${dx}" font-family="Hiragino Sans,Noto Sans JP,Noto Sans CJK JP,sans-serif" font-size="${uz}">${u}</tspan>`,z,f);
 const nr=(x,y,s,z,u,uz,uw)=>j(x,y,u,uz,INK,700,'end')+n(x-uw-6,y,s,z,INK,'end');
 const mark=(x,y,i,R=17)=>`<circle cx="${x}" cy="${y}" r="${R}" fill="${C[i]}" stroke="${INK}" stroke-width="2.5"/>`+n(x,y+R*.5,i+1,R*1.45,INK,'middle');
 const pill=(x,y,t,f,c,w=86)=>r(x,y,w,38,f,'rx="19"')+j(x+w/2,y+26,t,18,c,900,'middle');
@@ -214,9 +214,9 @@ const hms=t=>new Date(t*1000).toLocaleTimeString('ja-JP',{hour:'numeric',minute:
 function got1(i){const z=P[i].L[P[i].L.length-1],v=z&&P[i].raw[P[i].raw.length-1][3],live=!!board&&z&&now()-z.t<=OLD,g=live&&z.ok;
   return{lat:g?z.lat.toFixed(6):'--',lng:g?z.lng.toFixed(6):'--',spd:g?v.spd.toFixed(2):'--',abs:live&&v.abs?v.abs.toFixed(2):'--',t:z?hms(z.t):'--',ago:z?mj(Math.max(0,now()-z.t))+'前':'',
     more:live?Object.entries(v).filter(a=>!['spd','abs','no','sid','seq'].includes(a[0])).map(a=>a[0]+' '+a[1]).join('　'):''}}
-function vNow(i){const q=got1(i),y=600,c=(x,yy,l,v,u='')=>j(x,yy,l,17,'#fff')+n(x+(l.length*17+12),yy+2,v,32,'#fff')+(u&&v!=='--'?j(x+(l.length*17+12)+v.length*15.5+6,yy,u,17,'#fff'):'');
-  return r(0,y,800,134,DK)+j(28,y+32,'いま届いている値',18,YEL,900)+(q.more?j(772,y+32,q.more,17,'#fff',700,'end'):'')
-    +c(28,y+74,'緯度',q.lat)+c(290,y+74,'経度',q.lng)+c(28,y+116,'速さ',q.spd,'km/h')+c(290,y+116,'加速度',q.abs,'G')+j(530,y+74,'最後に届いた',17,'#fff')+n(530,y+118,q.t,32,'#fff')+(q.ago?j(650,y+116,q.ago,20,'#fff',900):'')}
+function vNow(i){const q=got1(i),y=600,c=(x,l,v,u)=>j(x,y+76,l,17,'#fff')+nu(x+l.length*17+12,y+79,v,40,v==='--'?'':u,'#fff',17,5);
+  return r(0,y,800,134,DK)+j(28,y+32,'いま届いている値',18,YEL,900)+(q.more?j(772,y+32,q.more,17,'#fff',700,'end'):'')+c(28,'速さ',q.spd,'km/h')+c(262,'加速度',q.abs,'G')+c(470,'最後に届いた',q.t,'')+(q.ago?j(772,y+112,q.ago,17,'#fff',700,'end'):'')
+    +j(28,y+112,`緯度 ${q.lat}　経度 ${q.lng}`,15,'#d5e6db')}
 const AG=()=>busy?'つないでいます':'もう一度つなぎ直す',lost=()=>anyReal()&&(!board||cutNow());
 // 「2 測る」の画面に切れたとき、地図の上に出す
 function relink(cy){if(pic||!lost())return'';const err=say&&!say.startsWith('接続が切れ'),L=board?['選手がiPadの近くに来る','戻らなければ、下のボタンを押す']:err?say.split('。').filter(t=>t&&t!=='つながりません'):['ここまでの記録は残っています','ボードの電源を確かめて、下のボタンを押す'],y=cy-125;
@@ -272,10 +272,10 @@ function clock(s){const cs=calSay();if(cs)return j(456,122,cs,16,YEL,900);if(ses
   if(anyReal()&&!pic)return'';
   return anyReal()||board||!s?j(818,122,'まだ始めていません',30,'#fff',900,'end'):n(818,130,ms(s?s.el:0),58,'#fff','end')}
 // 「2 測る」の画面の小さい数字。計算した値と、ボードから届いた値だけ。とぎれたら（3秒より古くなったら）「--」にする
-function vNums(s,i){const live=s&&(s.smp||!!board&&s.age<=OLD),q=s&&!s.smp?got1(i):{lat:'--',lng:'--',abs:s?s.z.g.toFixed(2):'--',t:'--',ago:''},x=[864,1022],
-    c=(a,b,l,v,u='')=>j(x[a],624+b*56,l,17)+n(x[a],652+b*56,v,28)+(u&&v!=='--'?j(x[a]+v.length*13.2+8,651+b*56,u,17):'');
-  return r(864,600,306,3,INK)+c(0,0,'最高の速さ',live&&s.vm!==null?s.vm.toFixed(1):'--','km/h')+c(1,0,'高速走',live?f0(s.H):'--','m')+c(0,1,'ダッシュ',live?String(s.K):'--','回')+c(1,1,'加速度',q.abs,'G')+c(0,2,'緯度',q.lat)+c(1,2,'経度',q.lng)
-    +j(864,808,'最後に届いた',17)+n(976,810,q.t,28)+(q.ago?j(1170,808,q.ago,17,INK,900,'end'):'')}
+function vNums(s,i){const live=s&&(s.smp||!!board&&s.age<=OLD),q=s&&!s.smp?got1(i):{abs:s?s.z.g.toFixed(2):'--',t:'',ago:''},h=51;
+  return[['最高の速さ','',live&&s.vm!==null?s.vm.toFixed(1):'--','km/h'],['高速走','時速18km以上で走った距離',live?f0(s.H):'--','m'],['ダッシュ','時速18km以上が2回続いたら1回',live?String(s.K):'--','回'],['加速度','',q.abs,'G']].map((z,k)=>{const y=598+k*h;
+    return r(864,y,306,k?1.5:3,k?RL:INK)+j(864,y+(z[1]?23:33),z[0],18,INK,900)+(z[1]?j(864,y+42,z[1],14.5,'#45574d'):'')+`<text x="1170" y="${y+39}" text-anchor="end" font-family="Num,Avenir Next Condensed,sans-serif" font-size="38" font-weight="700" fill="${INK}">${z[2]}${z[2]==='--'?'':`<tspan dx="5" font-family="Hiragino Sans,Noto Sans JP,Noto Sans CJK JP,sans-serif" font-size="16">${z[3]}</tspan>`}</text>`}).join('')
+    +(q.t&&q.t!=='--'?j(1170,823,`最後に届いた ${q.t}　${q.ago}`,14,'#45574d',400,'end'):'')}
 function vLive(){
   const A=(many?five():[one()]).map(stat),S=A.filter(Boolean),pr=proj();let all=[];S.forEach(s=>all=all.concat(drawn(s.R).map(pr)));
   const g=ground(20,150,800,many?483:664,all);let o=r(0,0,W,H,DK)+bar(1)+g.o+`<g clip-path="url(#${g.id})">`;
