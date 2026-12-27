@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ラグビーの軌跡 v2.3（2026-12-27） -->
+<!-- ラグビーの軌跡 v2.4（2026-12-27） -->
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ラグビーの軌跡</title>
 <style>
@@ -131,8 +131,8 @@ function stat(m){
   for(const r of R){if(r.ok)ok++;if(p&&r.v!==null&&p.v!==null&&r.t-p.t<=OLD)vm=Math.max(vm||0,Math.min(r.v,p.v));p=r}   // 最高の速さは、2回続けて出た値だけ
   const min=[],why=[];for(let k=t0;k+60<=t1+.5;k+=60){const u=idx(L,k),w=idx(L,k+60);const q=L.slice(u+1,w+1),c=q.filter(x=>x.ok).length;min.push(c<48?null:Math.max(0,L[w].D-(u>a?L[u].D:b.D)));why.push(c>=48?'':q.length<48?'届いていない':'位置なし')}   // 8割取れなかった1分は出さない
   const u=idx(L,t1-180),last3=el<60?null:(z.D-(el>=180&&u>a?L[u].D:b.D))/(Math.min(180,el)/60);
-  const miss=Math.max(0,el-ok),nogps=R.length-ok;
-  return{...m,z,R,el,D:z.D-b.D,H:z.H-b.H,K:z.K-b.K,vm,min,why,last3,age:m.now-z.t,miss,nogps,cov:el>5?Math.min(1,ok/el):1};
+  const miss=Math.max(0,el-ok),nogps=R.length-ok,e=m.smp?z:L[L.length-1];
+  return{...m,z,R,el,D:z.D-b.D,H:z.H-b.H,K:z.K-b.K,vm,min,why,last3,age:m.now-e.t,gps:e.ok,miss,nogps,cov:el>5?Math.min(1,ok/el):1};
 }
 const five=()=>[0,1,2,3,4].map(man),one=()=>man(solo());
 
@@ -255,9 +255,14 @@ function vTest5(){
 function strip(){if(!anyReal())return'';const run=ses&&!ses.t1;if(!board&&run)return btn(28,94,150,'練習を終える','end')+btn(190,94,196,busy?'つないでいます':'つなぎ直す','connect',YEL,INK);
   return btn(28,94,150,run?'練習を終える':'練習を始める',run?'end':'start',run?'transparent':YEL,run?'#fff':INK)+(cal?btn(190,94,196,'グラウンドの線を外す','uncal'):calStep?btn(190,94,150,calStep===1?'左の角に立った':'右の角に立った','cal',YEL,INK)+btn(352,94,90,'やめる','calx'):btn(190,94,196,'グラウンドを合わせる','cal'))}
 const calSay=()=>note||(calStep===1?'左手前の角でボードを持って5秒立つ':calStep===2?'同じ側の右の角まで歩き、5秒立つ':'');
-const late=s=>s.smp?'':s.age>CUT?`${ms(s.age)} 届いていません`:!s.z.ok?'GPSが切れています':'';
+const late=s=>s.smp?'':s.age>CUT?`${ms(s.age)} 届いていません`:!s.gps?'GPSが切れています':'';
 function clock(s){const cs=calSay();if(cs)return j(456,122,cs,16,YEL,900);if(ses&&anyReal())return n(818,130,ms((ses.t1||now())-ses.t0),58,'#fff','end');
   return anyReal()||board||!s?j(818,115,'まだ始めていません',30,'#fff',900,'end')+(anyReal()?j(818,141,'「練習を始める」で0から数えます',16,YEL,700,'end'):''):n(818,130,ms(s?s.el:0),58,'#fff','end')}
+// 練習中の小さい数字。計算した値と、ボードから届いた値だけ。とぎれたら（3秒より古くなったら）「--」にする
+function vNums(s,i){const live=s&&(s.smp||!!board&&s.age<=OLD),q=s&&!s.smp?got1(i):{lat:'--',lng:'--',abs:s?s.z.g.toFixed(2):'--',t:'--',ago:''},x=[864,1022],
+    c=(a,b,l,v,u='')=>j(x[a],624+b*56,l,17)+n(x[a],652+b*56,v,28)+(u&&v!=='--'?j(x[a]+v.length*13.2+8,651+b*56,u,17):'');
+  return r(864,600,306,3,INK)+c(0,0,'最高の速さ',live&&s.vm!==null?s.vm.toFixed(1):'--','km/h')+c(1,0,'高速走',live?f0(s.H):'--','m')+c(0,1,'ダッシュ',live?String(s.K):'--','回')+c(1,1,'加速度',q.abs,'G')+c(0,2,'緯度',q.lat)+c(1,2,'経度',q.lng)
+    +j(864,808,'最後に届いた',17)+n(976,810,q.t,28)+(q.ago?j(1170,808,q.ago,17,INK,900,'end'):'')}
 function vLive(){
   const A=(many?five():[one()]).map(stat),S=A.filter(Boolean),pr=proj();let all=[];S.forEach(s=>all=all.concat(drawn(s.R).map(pr)));
   const g=ground(20,150,800,many?483:664,all);let o=r(0,0,W,H,DK)+bar(1)+g.o+`<g clip-path="url(#${g.id})">`;
@@ -268,7 +273,10 @@ function vLive(){
   M.forEach(p=>o+=mark(p.x,p.y,p.i,many?20:26));
   o+=strip()+(anyReal()?'':j(28,122,many?'線は直近30秒の動き':'太い線は直近30秒',17,'#fff',400))+clock(S[0])+r(840,82,354,752,'#fff');
   if(!many){const s=S[0],i=s?s.i:solo(),t=s?late(s):'まだ届いていません',go=s&&!t;o+=mark(884,122,i,20)+j(916,130,`選手${i+1}`,22,INK,900)+(s&&s.smp?tag(992,129):'')+(t?j(1170,130,t,15,BD,900,'end'):'');
-    return o+r(864,158,306,3,INK)+j(864,200,'速さ',22)+nu(858,370,go&&s.z.v!==null?f0(s.z.v):'--',210,'km/h',INK,26)+r(864,420,306,3,INK)+j(864,462,'走った距離',22)+nu(858,620,s?f0(s.D):'--',s&&s.D>=1000?140:200,'m',INK,26)+(s&&t?j(864,656,'届いた所までの距離',16,INK,400):'')+(s&&!s.smp&&s.age>CUT&&!pic?(board?['選手がiPadの近くに来る。','戻らなければ、','ボードの電源を入れ直す']:ses&&!ses.t1?['「つなぎ直す」を押す']:[]).map((u,q)=>j(864,704+q*32,u,22,INK,900)).join(''):'')}
+    const e=s&&(s.smp?s.z:P[i].L[P[i].L.length-1]),far=s&&!s.smp&&s.age>CUT&&!pic,D=s?f0(s.D):'--',k=s&&s.D>=1000;
+    o+=r(864,146,306,3,INK)+j(864,184,'速さ',20,INK,900)+nu(858,316,go&&s.age<=OLD&&e.v!==null?f0(e.v):'--',170,'km/h',INK,26)+r(864,342,306,3,INK)+j(864,380,'走った距離',20,INK,900)+(s&&t?j(1170,380,'届いた所まで',17,INK,700,'end'):'')
+      +(far?nu(858,488,D,s.D>=10000?108:k?120:130,'m',INK,24)+(board?['選手がiPadの近くに来る。','戻らなければ、','ボードの電源を入れ直す']:ses&&!ses.t1?['「つなぎ直す」を押す']:[]).map((u,q)=>j(864,526+q*28,u,20,INK,900)).join(''):nu(858,k?550:560,D,s&&s.D>=10000?118:k?140:200,'m',INK,26));
+    return o+vNums(s,i)}
   const ml=Math.max(1,...S.map(s=>s.last3||0)),Z=S.some(s=>!s.smp)?S.filter(s=>!s.smp):S,k=Math.max(0,...Z.map(s=>s.min.length)),av=[...Array(k)].map((_,m)=>{const v=Z.map(s=>s.min[m]).filter(x=>x!=null);return v.length===Z.length?v.reduce((a,b)=>a+b,0)/v.length:null});
   o+=j(28,680,(Z.length===1?`選手${Z[0].i+1}`:`${Z.length}人の平均`)+'　1分ごとに走った距離',17,'#fff');
   if(k){const mxv=Math.max(1,...av.map(v=>v||0)),bw=Math.min(60,790/k);av.forEach((v,m)=>{if(v!==null){const h=v/mxv*100;o+=r(28+m*bw,812-h,bw-6,h,m===k-1?YEL:'#fff')}});
