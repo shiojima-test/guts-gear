@@ -1,232 +1,332 @@
 <!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ラグビーの軌跡</title>
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;height:100vh;height:100dvh;min-height:560px;display:grid;grid-template:auto 1fr / 1fr 320px;background:#0c3a20;color:#fff;
-       font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",Meiryo,sans-serif;font-variant-numeric:tabular-nums}
-  header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 24px}
-  h1{font-size:22px;margin:0 auto 0 0}
-  button{font:inherit;font-weight:700;font-size:16px;min-height:46px;padding:0 20px;border:2px solid #fff;border-radius:6px;background:none;color:#fff;cursor:pointer}
-  button.main{background:#ffd21f;border-color:#ffd21f;color:#0d1f16}
-  button:disabled{opacity:.45;cursor:default}
-  #map{position:relative;overflow:hidden;background:#1a6a3b}
-  canvas{position:absolute;inset:0;width:100%;height:100%}
-  #say{position:absolute;left:24px;top:18px;right:24px;font-size:19px;font-weight:700}
-  aside{background:#fff;color:#0d1f16;padding:6px 24px;overflow:auto}
-  aside div{border-bottom:1.5px solid #b9c4bd;padding:12px 0}
-  aside div:last-child{border:0}
-  dt,.t{font-size:16px;font-weight:700}
-  b{font-size:48px;line-height:1.15}
-  .s b{font-size:25px}
-  .s:has(+ [hidden]){border:0}
-  @media (orientation:portrait){                 /* iPadを縦に持ったとき：値を下に2列で並べる */
-    body{grid-template:auto 1fr auto / 1fr}
-    aside{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
-    aside div:nth-last-child(2):nth-child(odd){border:0}
-  }
-</style>
-</head>
-<body>
-<header>
-  <h1>ラグビーの軌跡</h1>
-  <button id="connect" class="main">スクーミーに接続</button>
-  <button id="csv" disabled>CSVをダウンロード</button>
-  <button id="clear" disabled>消して最初から</button>
-</header>
-<div id="map"><canvas id="c"></canvas><div id="say">「スクーミーに接続」を押して、ブルーボードを選んでください</div></div>
-<aside>
-  <div><span class="t">速さ</span><br><b id="spd">--</b> km/h</div>
-  <div><span class="t">いちばん速かった速さ</span><br><b id="max">--</b> km/h</div>
-  <div><span class="t">距離</span><br><b id="dist">--</b> m</div>
-  <div><span class="t">加速度（この1秒の最大）</span><br><b id="acc">--</b> G</div>
-  <div class="s"><span class="t">緯度・経度</span><br><b id="lat">--</b><br><b id="lng">--</b></div>
-  <div class="s" id="more" hidden></div>
-</aside>
-
+@font-face{font-family:Num;font-weight:700;src:url(data:font/woff2;base64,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) format("woff2")}
+html,body{margin:0;height:100%;background:#0c3a20;overflow:hidden}
+svg{display:block;width:100vw;height:100vh;height:100dvh;-webkit-user-select:none;user-select:none}
+.b{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+.b:focus-visible rect{stroke:#ffd21f;stroke-width:3}
+#pic{position:fixed;inset:0;background:#0c3a20;color:#fff;display:none;flex-direction:column;align-items:center;gap:12px;padding:16px;box-sizing:border-box;font:700 18px "Hiragino Sans","Noto Sans CJK JP",sans-serif}
+#pic img{max-width:100%;min-height:0;flex:1;object-fit:contain}
+#pic button{font:inherit;color:#0d1f16;background:#ffd21f;border:0;border-radius:6px;padding:12px 22px}
+</style></head><body>
+<svg id="s" viewBox="0 0 1194 834" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"></svg>
+<div id="pic"><img alt="画面の画像"><div>画像を長押しして「写真に保存」　<button id="pv">ファイルに保存</button>　<button id="pc">閉じる</button></div></div>
 <script>
-const $ = id => document.getElementById(id);
+const W=1194,H=834,N=5,MOVE=2,HSR=18,DASH_END=16,CUT=5,OLD=3;
+// きまり：時速2km以下は止まっているとみなす／5秒より間があいたら線も距離もつながない／3秒より古い位置と速さは出さない
 
-// ===== 届いた値をためておく場所 =====
-let rows = [];     // 届いた行ぜんぶ（CSVに保存する）
-let track = [];    // 軌跡の点（位置が変わったときだけ足す）
-let dist = 0, max = 0;
-let before = 0, gap = true;    // 1つ前の行が届いた時刻と、間があいたかどうか
-
-// ===== 1. ブルーボードとつなぐ（iPadはBluefy、パソコンはChrome）=====
-const SERVICE = '6e400001-b5b3-f393-e0a9-e50e24dcca9e';             // プログラムと同じ番号
-const TX = '6e400003-b5b3-f393-e0a9-e50e24dcca9e';
-let board = null, buf = '';
-
-$('connect').onclick = async () => {
-  if (board) { board.gatt.disconnect(); return; }                   // もう一度押すと切る
-  if (!navigator.bluetooth) { say('iPadは「Bluefy」、パソコンはChromeで開いてください'); return; }
-  let d;
-  try {
-    d = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });   // ボードを選ぶ画面が出る
-    say('つないでいます');
-    const server = await d.gatt.connect();
-    const service = await server.getPrimaryService(SERVICE);
-    const tx = await service.getCharacteristic(TX);
-    d.addEventListener('gattserverdisconnected', onCut, { once: true });
-    tx.addEventListener('characteristicvaluechanged', onData);
-    buf = '';
-    await tx.startNotifications();
-  } catch (e) {
-    if (d && d.gatt.connected) d.gatt.disconnect();
-    if (e.name !== 'NotFoundError') say('つながりません。ボードの電源を確かめて、もう一度押してください');
-    return;
-  }
-  board = d;
-  $('connect').textContent = '接続を解除';
-  say('つながりました。データを待っています');
-};
-
-function onCut() {
-  board = null;
-  $('connect').textContent = 'スクーミーに接続';
-  say('接続が切れました。ここまでの線は残っています。もう一度「スクーミーに接続」を押してください');
+// ===== 1. ボードとつなぐ（iPadはBluefy、パソコンはChrome）=====
+const SERVICE='6e400001-b5b3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5b3-f393-e0a9-e50e24dcca9e';   // プログラムと同じ番号
+let board=null,buf='',say='',busy=false,linkAt=0;
+async function connect(){
+  if(board){board.gatt.disconnect();return}                              // もう一度押すと切る
+  if(!navigator.bluetooth){say='iPadは「Bluefy」、パソコンはChromeで開いてください';return}
+  let d;busy=true;say='';draw();
+  try{
+    d=await navigator.bluetooth.requestDevice({filters:[{services:[SERVICE]}]});   // ボードを選ぶ画面が出る
+    const tx=await(await(await d.gatt.connect()).getPrimaryService(SERVICE)).getCharacteristic(TX);
+    d.addEventListener('gattserverdisconnected',onCut,{once:true});
+    tx.addEventListener('characteristicvaluechanged',e=>{                // 少しずつ届くので、改行までためる
+      buf+=new TextDecoder().decode(e.target.value);const L=buf.split('\n');buf=L.pop();L.forEach(readLine)});
+    buf='';await tx.startNotifications();board=d;linkAt=now();if(!ses||ses.t1)view=0;
+  }catch(e){if(d&&d.gatt.connected)d.gatt.disconnect();if(e.name!=='NotFoundError')say='つながりません。ボードの電源を入れ直して、もう一度押してください'}
+  busy=false;draw();
 }
-
-function onData(e) {                                                // 20文字ずつ届くので、改行までためる
-  buf += new TextDecoder().decode(e.target.value);
-  const lines = buf.split('\n');
-  buf = lines.pop();                                                // 途中までの行は、次に回す
-  lines.forEach(readLine);
-}
+function onCut(){board=null;say='接続が切れました。ここまでの記録は残っています';draw()}
 
 // ===== 2. 1行を読む  例：35.1234567, 138.1234567, spd:42.02, abs:1.85 =====
-function readLine(line) {
-  const m = line.match(/^\s*(-?\d+\.\d+), (-?\d+\.\d+)((?:, [^,:]+:-?\d+(?:\.\d+)?)+)\s*$/);
-  if (!m) return;                                                   // 形がちがう行は使わない
-  const v = {};                                                     // 「名前:数字」を全部読む
-  m[3].slice(2).split(', ').forEach(t => { const k = t.lastIndexOf(':'); v[t.slice(0, k)] = +t.slice(k + 1); });
-  if (!('spd' in v) || !('abs' in v)) return;
-  const { spd, abs, ...more } = v;
-  const p = { time: new Date(), lat: +m[1], lng: +m[2], spd, acc: abs, more };
-  rows.push(p);
-  $('csv').disabled = $('clear').disabled = false;
-  $('acc').textContent = p.acc.toFixed(2);
-  showMore(more);
-
-  if (p.lat === 0) {                                                // 位置が取れていない
-    say('GPSの位置をつかまえています。空が見える所で待ってください');
-    for (const id of ['spd', 'lat', 'lng']) $(id).textContent = '--';
-    return;
+const now=()=>Date.now()/1000;
+function readLine(line){
+  const m=line.match(/^\s*(-?\d+\.\d+), (-?\d+\.\d+)((?:, [^,:]+:-?\d+(?:\.\d+)?)+)\s*$/);if(!m)return;   // 形がちがう行は使わない
+  const v={};m[3].slice(2).split(', ').forEach(t=>{const k=t.lastIndexOf(':');v[t.slice(0,k)]=+t.slice(k+1)});
+  if(!('spd'in v)||!('abs'in v))return;
+  add([now(),+m[1],+m[2],v]);
+}
+const blank=()=>({L:[],raw:[],D:0,H:0,K:0,before:0,gap:true,fast:0,inD:false,sid:-1,seq:-1,c:[0,0,0],l:[0,0,0],max:0,pv:-1});
+let P=[...Array(N)].map(blank);
+function add(a){                                                         // a=[時刻, 緯度, 経度, 値]
+  const[t,lat,lng,v]=a,i=(v.no||1)-1,p=P[i];if(!p)return;const ok=lat!==0,s=v.spd;
+  if('dist'in v){                                                        // 合計をボードが数えているとき
+    if(v.sid===p.sid&&v.seq===p.seq)return;const l=[v.dist,v.hsr,v.dash];
+    if(p.sid>=0&&v.sid!==p.sid)p.c=p.c.map((x,k)=>x+p.l[k]);             // 電源を入れ直したら、前の合計に続ける
+    p.sid=v.sid;p.seq=v.seq;p.l=l;[p.D,p.H,p.K]=l.map((x,k)=>x+p.c[k]);
+  }else if(ok){
+    const sec=t-p.before;p.before=t;if(sec>CUT){p.gap=true;p.fast=0}
+    if(!p.L.length||s>MOVE){if(!p.gap){const m=s/3.6*sec;p.D+=m;if(s>=HSR)p.H+=m}p.gap=false}   // 距離＝速さ×時間
+    if(s>=HSR){if(++p.fast===2&&!p.inD){p.inD=true;p.K++}}else p.fast=0;                        // ダッシュ：18km/hで始まり、16km/hで終わり
+    if(s<DASH_END)p.inD=false;
   }
-  addPoint(p);
-
-  $('spd').textContent = p.spd.toFixed(1);
-  $('max').textContent = max.toFixed(1);
-  $('dist').textContent = Math.round(dist);
-  $('lat').textContent = p.lat.toFixed(7);
-  $('lng').textContent = p.lng.toFixed(7);
-  say('');
+  p.L.push({t,ok,lat,lng,v:ok?s:null,g:v.abs,D:p.D,H:p.H,K:p.K});p.raw.push(a);saved=false;
 }
 
-// spdとabsのほかに足した値を、名前つきで出す
-function showMore(more) {
-  const names = Object.keys(more);
-  $('more').hidden = !names.length;
-  $('more').replaceChildren(...names.flatMap(k => {
-    const t = document.createElement('span'), b = document.createElement('b');
-    t.className = 't'; t.textContent = k; b.textContent = more[k];
-    return [t, document.createElement('br'), b, document.createElement('br')];
-  }));
+// ===== 3. 記録を残す（ページを閉じても、12時間は戻る）=====
+let ses=null,cal=null,many=false,saved=true,kept=0;                      // ses＝練習の始めと終わり、cal＝グラウンドの角、many＝5人用
+function keep(){try{localStorage.setItem('rugby',JSON.stringify({t:now(),ses,cal,many,smp,saved,rows:P.flatMap(p=>p.raw)}));kept=now()}catch(e){}}
+function load(){try{const k=JSON.parse(localStorage.getItem('rugby'));if(!k||now()-k.t>43200)return;({ses,cal,many,smp}=k);k.rows.sort((a,b)=>a[0]-b[0]).forEach(add);saved=k.saved}catch(e){}}
+
+// ===== 見本のデータ（計算で作った走り。本物の記録ではない）=====
+const DUR=1800;
+function makeSample(seed){
+  let a=seed>>>0; const R=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const G=()=>Math.sqrt(-2*Math.log(1-R()))*Math.cos(2*Math.PI*R());
+  const top=[23,26,28,30,33].map(v=>v/3.6), acc=[2.2,2.6,3,3,3.2], lag=[1.6,.9,.5,1,1.2];
+  const P=[...Array(N)].map((_,i)=>({x:45,y:15+i*10,v:0,h:0,lx:0,ly:0,ex:G()*2.1,ey:G()*2.1,tr:0,dash:0}));
+  const out=P.map(()=>[]), truth=P.map(()=>({dist:0,hsr:0,vmax:0})), dt=.1;
+  let bx=50,by=35,dir=1,mode='stop',tm=8,tx=50,ty=35,brk=-1;
+  for(let k=1;k<=DUR/dt;k++){
+    const t=k*dt; tm-=dt;
+    if(tm<=0){ if(mode==='stop'){mode='play';tm=25+R()*50}
+      else if(R()<.16){mode='stop';tm=12+R()*28;if(R()<.6)dir=-dir;bx=20+R()*60;by=8+R()*54;brk=-1}
+      else {tm=4+R()*5;tx=Math.min(94,Math.max(6,bx+dir*(1+R()*9)));ty=Math.min(64,Math.max(6,by+(R()-.5)*44));
+        if(R()<.09)dir=-dir; brk=-1; if(R()<.17){brk=R()<.55?4:R()<.5?3:R()<.6?2:1;tm=5+R()*2}} }
+    if(mode==='play'){bx+=(tx-bx)*.035;by+=(ty-by)*.035}
+    P.forEach((p,i)=>{ let gx,gy;
+      if(brk===i&&mode==='play'){gx=Math.min(103,Math.max(-3,p.x+dir*30));gy=p.y+(p.y<35?-4:4)*.2}
+      else if(i===0){gx=bx-dir*4+p.lx;gy=by+4+p.ly}
+      else if(i===1){gx=bx-dir*2+p.lx;gy=by-6+p.ly}
+      else if(i===2){gx=bx-dir*3+p.lx*.4;gy=by+p.ly*.3}
+      else if(i===3){gx=bx-dir*9+p.lx;gy=by+(by<35?16:-16)+p.ly}
+      else {gx=bx-dir*11+p.lx;gy=by<35?Math.max(by+24,58)+p.ly:Math.min(by-24,12)+p.ly}
+      if((p.tr-=dt)<0){p.tr=3+R()*6;p.lx=G()*3.4;p.ly=G()*3.4}
+      gy=Math.min(69,Math.max(1,gy));
+      const dx=gx-p.x,dy=gy-p.y,d=Math.hypot(dx,dy);
+      let want=d<1.2?0:Math.min(top[i],mode==='stop'?1.5:brk===i?top[i]*(.86+.1*R()):Math.min(d*.42/lag[i]+.8,top[i]*.8));
+      p.v+=Math.max(-4*dt,Math.min(acc[i]*dt,want-p.v)); if(p.v<0)p.v=0;
+      const th=Math.atan2(dy,dx);let dh=Math.atan2(Math.sin(th-p.h),Math.cos(th-p.h));p.h+=Math.max(-6*dt,Math.min(6*dt,dh));
+      p.x+=p.v*Math.cos(p.h)*dt;p.y+=p.v*Math.sin(p.h)*dt;
+      truth[i].dist+=p.v*dt; if(p.v*3.6>=18)truth[i].hsr+=p.v*dt; truth[i].vmax=Math.max(truth[i].vmax,p.v*3.6);
+      if(k%10===0){ p.ex=p.ex*.98+G()*.42;p.ey=p.ey*.98+G()*.42;      // GPSのずれ（1方向2.1m＝公式値2.5m CEPから）
+        const lost=(i===3&&t>1010&&t<1042);                            // 選手4は32秒間GPSが取れない場面
+        const v=Math.max(0,p.v*3.6+G()*.36), base=v<2?1.05:1.2+v*.075+Math.abs(G())*.25;
+        const hit=mode==='play'&&R()<[.0032,.0036,.0016,.002,.0012][i];
+        if(!lost)out[i].push({t:Math.round(t),x:p.x+p.ex,y:p.y+p.ey,v,g:hit?5.5+R()*5:base}) }
+    }) }
+  return {L:out,truth} }
+let smp=true;                                                            // 見本を出すかどうか
+const SP=makeSample(27).L.map(L=>{const p=blank();let q=0;for(const r of L){const dt=r.t-q;q=r.t;if(dt>CUT)p.gap=true;if(!p.L.length||r.v>MOVE){if(!p.gap){const m=r.v/3.6*dt;p.D+=m;if(r.v>=HSR)p.H+=m}p.gap=false}
+  if(r.v>=HSR){if(++p.fast===2&&!p.inD){p.inD=true;p.K++}}else p.fast=0;if(r.v<DASH_END)p.inD=false;p.L.push({t:r.t,ok:true,xy:[r.x,r.y],v:r.v,g:r.g,D:p.D,H:p.H,K:p.K})}return p});
+let sNow=1200;
+
+// ===== いま見ている人とデータ =====
+let view=0,who=-1,pic=false,armed=0,calStep=0,calA=null,note='';
+const real=i=>P[i].L.length>0,anyReal=()=>P.some(p=>p.L.length),solo=()=>{const i=P.findIndex(p=>p.L.length);return i<0?0:i};
+// 本物が届いていない人は、見本を出すと決めているときだけ見本になる
+function man(i){
+  if(real(i)){const L=P[i].L;return{i,L,smp:false,now:now(),t0:ses?ses.t0:L[0].t-1,t1:ses&&ses.t1||now(),base:ses&&ses.base[i]}}
+  if(!smp||(many?false:board||anyReal()))return null;
+  const run=anyReal()&&ses,el=run?(ses.t1||now())-ses.t0:view===2?1800:sNow,t=Math.min(1800,el);
+  return{i,L:SP[many?i:4].L,smp:true,now:t,t0:0,t1:t};
+}
+const idx=(L,t)=>{let a=0,b=L.length;while(a<b){const m=a+b>>1;L[m].t<=t?a=m+1:b=m}return a-1};
+function stat(m){
+  if(!m)return null;const{L,t0,t1}=m,z=L[idx(L,t1)];if(!z||z.t<=t0)return null;
+  const a=idx(L,t0),b=m.base||L[a]||{D:0,H:0,K:0},R=L.slice(a+1,idx(L,t1)+1),el=t1-t0;let vm=null,ok=0,p=null;
+  for(const r of R){if(r.ok)ok++;if(p&&r.v!==null&&p.v!==null&&r.t-p.t<=OLD)vm=Math.max(vm||0,Math.min(r.v,p.v));p=r}   // 最高の速さは、2回続けて出た値だけ
+  const min=[];for(let k=t0;k+60<=t1+.5;k+=60){const u=idx(L,k),w=idx(L,k+60);min.push(w-u<48?null:Math.max(0,L[w].D-(u>a?L[u].D:b.D)))}   // 8割届かなかった1分は出さない
+  const u=idx(L,t1-180),last3=el<60?null:(z.D-(el>=180&&u>a?L[u].D:b.D))/(Math.min(180,el)/60);
+  const miss=Math.max(0,el-ok);
+  return{...m,z,R,el,D:z.D-b.D,H:z.H-b.H,K:z.K-b.K,vm,min,last3,age:m.now-z.t,miss,cov:el>5?Math.min(1,ok/el):1};
+}
+const five=()=>[0,1,2,3,4].map(man),one=()=>man(solo());
+
+// ===== 地面の座標（m）=====
+const mx=la=>111320*Math.cos(la*Math.PI/180);
+const lined=()=>!!cal||!anyReal();                                       // ラグビーの線は、角を合わせたときと、見本だけのときに引く
+function proj(){
+  let f=()=>[0,0];
+  if(cal){const k=mx(cal.a[0]),bx=(cal.b[1]-cal.a[1])*k,by=(cal.b[0]-cal.a[0])*111320,m=100/(bx*bx+by*by);
+    f=r=>{const e=(r.lng-cal.a[1])*k,n=(r.lat-cal.a[0])*111320;return[(e*bx+n*by)*m,(n*bx-e*by)*m]}}
+  else{let o=null;for(const p of P)if(!o)o=p.L.find(r=>r.ok);if(o){const k=mx(o.lat);f=r=>[(r.lng-o.lng)*k,(r.lat-o.lat)*111320]}}
+  return r=>r.xy?(lined()?r.xy:[r.xy[0]-50,r.xy[1]-35]):f(r);
 }
 
-// ===== 3. 軌跡の点を足す =====
-function addPoint(p) {
-  const sec = (p.time - before) / 1000;                             // 1つ前の行から何秒たったか
-  before = p.time;
-  if (sec > 5) gap = true;                                          // 5秒より間があいたら、次の線はつながない
-  if (track.length && p.spd <= 2) return;                           // 時速2km以下は、止まっているときのGPSのずれとみなす
-  p.cut = gap;
-  gap = false;
-  if (!p.cut) dist += p.spd / 3.6 * sec;                            // 距離＝速さ×時間（時速km÷3.6＝1秒に進むm）
-  max = Math.max(max, p.spd);
-  track.push(p);
-  draw();
+// ===== 描く部品 =====
+const C=['#ffd21f','#ff8a1f','#ffffff','#5fd0ff','#ff5470'],INK='#0d1f16',G1='#1a6a3b',G2='#207544',DK='#0c3a20',LN='#e8f3ec',RED='#ff4326',YEL='#ffd21f',GR='#147a3f',BD='#b3240c',RL='#b9c4bd';
+const f0=n=>Math.round(n).toLocaleString('ja-JP'),ms=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const r=(x,y,w,h,f,o='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" ${o}/>`;
+const j=(x,y,s,z,f=INK,w=700,a='start')=>`<text x="${x}" y="${y}" font-family="Hiragino Sans,Noto Sans JP,Noto Sans CJK JP,sans-serif" font-size="${z}" font-weight="${w}" fill="${f}" text-anchor="${a}">${s}</text>`;
+const n=(x,y,s,z,f=INK,a='start')=>`<text x="${x}" y="${y}" font-family="Num,Avenir Next Condensed,sans-serif" font-size="${z}" font-weight="700" fill="${f}" text-anchor="${a}">${s}</text>`;
+const nu=(x,y,s,z,u,f=INK,uz=18)=>n(x,y,`${s}<tspan dx="7" font-family="Hiragino Sans,Noto Sans JP,Noto Sans CJK JP,sans-serif" font-size="${uz}">${u}</tspan>`,z,f);
+const nr=(x,y,s,z,u,uz,uw)=>j(x,y,u,uz,INK,700,'end')+n(x-uw-6,y,s,z,INK,'end');
+const mark=(x,y,i,R=17)=>`<circle cx="${x}" cy="${y}" r="${R}" fill="${C[i]}" stroke="${INK}" stroke-width="2.5"/>`+n(x,y+R*.5,i+1,R*1.45,INK,'middle');
+const pill=(x,y,t,f,c,w=86)=>r(x,y,w,38,f,'rx="19"')+j(x+w/2,y+26,t,18,c,900,'middle');
+const tag=(x,y)=>r(x,y-16,44,21,YEL,'rx="3"')+j(x+22,y,'見本',14,INK,900,'middle');
+const tap=(a,l,s)=>`<g class="b" ${a} role="button" tabindex="0" aria-label="${l}">${s}</g>`;
+const btn=(x,y,w,t,a,f='transparent',c='#fff',h=44)=>pic?'':tap(`data-act="${a}"`,t,r(x,y,w,h,f,`rx="6" stroke="${f==='transparent'?'#fff':f}" stroke-width="1.5"`)+j(x+w/2,y+h/2+6,t,h>50?20:16,c,h>50?900:700,'middle'));
+function bar(on){
+  let o=r(0,0,W,82,DK)+j(28,48,'ラグビーの軌跡',24,'#fff',900),A=many?five():[one()],sm=A.some(m=>m&&m.smp),allS=!anyReal();
+  if(!pic){o+=['接続テスト','練習中','練習後'].map((t,k)=>{const x=250+k*124;return tap(`data-go="${k}"`,t,r(x,14,120,54,'transparent')+(k===on?r(x,20,118,42,'#fff','rx="21"'):'')+j(x+59,48,t,17,k===on?INK:'#fff',700,'middle'))}).join('');
+    o+=tap('data-act="many"',many?'1人用にする':'5人用にする',r(656,20,132,42,'transparent','rx="6" stroke="#fff" stroke-width="1.5"')+r(many?722:656,20,66,42,'#fff','rx="6"')+j(689,47,'1人',16,many?'#fff':INK,700,'middle')+j(755,47,'5人',16,many?INK:'#fff',700,'middle'));
+    if(on)o+=btn(806,19,126,'画像で保存','pic')}
+  else o+=j(250,48,(many?'5人　':'1人　')+['接続テスト','練習中','練習後'][on]+(anyReal()?'　'+new Date((ses?ses.t0:now())*1000).toLocaleString('ja-JP',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}):''),20,'#fff');
+  if(on&&allS&&sm)return o+r(954,20,216,42,YEL,'rx="6"')+j(1062,47,'見本（作った数字）',17,INK,900,'middle');
+  if(pic)return o;
+  return o+tap('data-go="0"','接続テストを見る',r(954,14,216,54,'transparent')+`<circle cx="972" cy="41" r="7" fill="${board?'#37d67a':'none'}" stroke="${board?'#37d67a':'#fff'}" stroke-width="2"/>`+j(988,47,board?'つながっています':'つながっていません',17,'#fff'));
+}
+function ground(x0,y0,w,h,pts,up=false){                                 // 線を引かないときは、芝とものさしだけ
+  let o='',X,Y,s;const id='g'+Math.round(x0)+'_'+y0;
+  if(lined()){const a=up?70:116,b=up?116:70;s=Math.min(w/a,h/b);const px=x0+(w-a*s)/2,py=y0+(h-b*s)/2,F=up?(u,v)=>[px+(70-v)*s,py+(108-u)*s]:(u,v)=>[px+(u+8)*s,py+(70-v)*s];
+    X=(u,v)=>F(u,v)[0];Y=(u,v)=>F(u,v)[1];
+    const box=(u0,u1,f)=>{const A=F(u0,70),B=F(u1,0);return r(Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.abs(A[0]-B[0]),Math.abs(A[1]-B[1]),f)};
+    for(let k=0;k<12;k++)o+=box(-8+k*10,Math.min(108,2+k*10),k%2?G2:G1);
+    const L=(a,b,c,d,e='')=>`<path d="M${F(a,b)}L${F(c,d)}" stroke="${LN}" stroke-width="${up?1.5:2}" fill="none" ${e}/>`;
+    for(const a of[-8,0,22,50,78,100,108])o+=L(a,0,a,70);for(const b of[0,70])o+=L(-8,b,108,b);
+    if(!up){for(const a of[40,60])o+=L(a,0,a,70,`stroke-dasharray="${4*s} ${4*s}"`);for(const a of[5,95])o+=L(a,5,a,65,`stroke-dasharray="${2*s} ${6*s}" opacity=".7"`);for(const b of[5,15,55,65])o+=L(5,b,95,b,`stroke-dasharray="${3*s} ${9*s}" opacity=".7"`)}
+    x0=px;y0=py;w=a*s;h=b*s}
+  else{let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const p of pts){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
+    if(a>b)a=b=c=d=0;s=Math.min((w-60)/Math.max(30,b-a),(h-90)/Math.max(20,d-c));X=u=>x0+w/2+(u-(a+b)/2)*s;Y=(u,v)=>y0+h/2-8-(v-(c+d)/2)*s;
+    const st=w/Math.max(4,Math.round(w/80));for(let k=0;k*st<w-1;k++)o+=r(x0+k*st,y0,st+.5,h,k%2?G2:G1);
+    const m=[5,10,20,50,100,200,500,1000,2000].find(m=>m*s>=60)||5000;o+=r(x0+16,y0+h-20,m*s,4,'#fff')+n(x0+24+m*s,y0+h-13,m+'m',20,'#fff')+(up?'':j(x0+w-14,y0+h-14,'上が北',14,'#fff',400,'end'))}
+  return{X:p=>X(p[0],p[1]),Y:p=>Y(p[0],p[1]),s,o:o+`<clipPath id="${id}"><rect x="${x0}" y="${y0}" width="${w}" height="${h}"/></clipPath>`,id};
+}
+// 線。止まっている間のずれは描かない。位置が取れない間と、5秒より間があいた所はつながない
+function path(g,R,pr,col,w,lo=-1,hi=999,op=1){let d='',p=null,pen=false,last=-99;
+  for(const q of R){if(!q.ok)continue;if(q.t-last>CUT)p=null;last=q.t;if(p&&q.v<=MOVE)continue;
+    const a=pr(q),x=g.X(a).toFixed(1),y=g.Y(a).toFixed(1);if(p&&q.v>=lo&&q.v<hi){if(!pen)d+=`M${p.x} ${p.y}`;d+=`L${x} ${y}`;pen=true}else pen=false;p={x,y}}
+  return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" opacity="${op}"/>`:''}
+const drawn=R=>R.filter((x,k)=>x.ok&&(k===0||x.v>MOVE));
+
+// ===== 接続テスト（先生が見る。直せることだけを出す）=====
+const OK=['OK',GR,'#fff',86],WAIT=['待つ',YEL,INK,86],FIX=['直す',BD,'#fff',86],YET=['まだ','#d9dfdb',INK,86];
+function check(i){                                                       // その人の状態と、次にすること
+  if(!real(i)){if(smp&&many&&!(board&&!anyReal()&&i===0))return{k:'smp',t:'つながっています',d:'',p:OK};
+    return board?(now()-linkAt<8?{k:'no',t:'届くのを待っています',d:'10秒ほど待つ',p:WAIT}:{k:'no',t:'届いていません',d:'ボードの電源を入れ直す',p:FIX}):{k:'no',t:'つながっていません',d:'',p:YET}}
+  const L=P[i].L,z=L[L.length-1],a=now()-z.t;
+  if(!board)return{k:'cut',t:'接続が切れています',d:'「スクーミーに接続」を押す',p:FIX};
+  if(a>CUT)return{k:'far',t:'とぎれています',d:'iPadに近づく。戻らなければ電源を入れ直す',p:FIX};
+  if(!z.g)return{k:'acc',t:'加速度センサーが見つかりません',d:'左上のコネクターを差し直し、電源を入れ直す',p:FIX};
+  if(!z.ok){let k=L.length-1;while(k>0&&!L[k-1].ok)k--;const w=z.t-L[k].t;return w>600?{k:'gps',t:'GPSがつかめません',d:'もっと空が広く見える所へ動かす',p:FIX}:{k:'gps',t:`GPSを待っています　${ms(w)}`,d:'空が見える所に置いて待つ（2〜10分）',p:WAIT}}
+  return{k:'ok',t:'つながっています',d:'',p:OK};
+}
+const conBtn=(x,y,w)=>btn(x,y,w,busy?'つないでいます':board?'接続を切る':'スクーミーに接続','connect',board?'transparent':YEL,board?'#fff':INK,60);
+function vTest(){return many?vTest5():vTest1()}
+function vTest1(){
+  const i=solo(),L=real(i)?P[i].L:[],c=check(i),z=L[L.length-1];let o='';for(let k=0;k<8;k++)o+=r(k*100,0,100,H,k%2?G1:G2);
+  const pr=proj(),R=L.slice(Math.max(0,idx(L,Math.max(linkAt,now()-300)))),A=drawn(R),Q=A.map(pr);let x0=-8,x1=8,y0=-8,y1=8;const b=Q[0]||[0,0];
+  for(const a of Q){x0=Math.min(x0,a[0]-b[0]-4);x1=Math.max(x1,a[0]-b[0]+4);y0=Math.min(y0,a[1]-b[1]-4);y1=Math.max(y1,a[1]-b[1]+4)}
+  const m=Math.min(700/(x1-x0),420/(y1-y0)),cx=400-(x0+x1)/2*m,cy=484+(y0+y1)/2*m,sp=[2,5,10,20,50,100,200].find(d=>d*m>=70)||500,g={X:a=>cx+(a[0]-b[0])*m,Y:a=>cy-(a[1]-b[1])*m};
+  const walk=A.some(a=>{const p=pr(a);return Math.hypot(p[0]-b[0],p[1]-b[1])>=8});
+  if(Q.length){o+='<clipPath id="t"><rect x="0" y="236" width="800" height="498"/></clipPath><g clip-path="url(#t)">';
+    for(let k=1;k<=6;k++){const d=k*sp;o+=`<circle cx="${cx}" cy="${cy}" r="${d*m}" fill="none" stroke="${LN}" stroke-width="1.5" stroke-dasharray="3 7" opacity=".8"/>`;if(cx+d*m<745)o+=n(cx+d*m+6,cy-6,d+'m',20,LN)}
+    o+=path(g,R,pr,YEL,8)+`<circle cx="${cx}" cy="${cy}" r="11" fill="#fff" stroke="${INK}" stroke-width="3"/>`;const e=Q[Q.length-1];if(z.ok&&now()-z.t<=OLD)o+=mark(g.X(e),g.Y(e),i,24);o+='</g>'}
+  o+=r(0,82,800,154,DK)+bar(0);
+  const all=c.k==='ok'&&walk,big=!board&&!L.length?'ボードをつなぎます':c.k==='ok'?(all?'準備ができました':'10歩あるいてください'):c.t,
+    next=!board&&!L.length?['ボードの電源を入れて、黄色いボタンを押します','一覧に出る「SchooMy_Rugby」を選びます']:c.k==='ok'?(all?['「練習中」を押して、始められます']:['ボードを持って歩くと、ここに線が出ます']):[c.d];
+  o+=j(28,142,big,34,'#fff',900);next.forEach((t,k)=>o+=j(28,180+k*30,t,20,'#fff',700));if(say&&!board)o+=j(28,210+(next.length>1?18:0),say,17,YEL,900);
+  o+=r(0,734,800,100,DK)+conBtn(28,754,260)+(all?btn(308,754,220,'練習中へ','golive',YEL,INK,60):'');
+  const got=board&&L.length&&c.k!=='far',rows=[['つながり',got?'':c.k==='far'?c.d:board?c.d:'黄色いボタンを押す',got?OK:c.k==='far'||c.k==='cut'||(board&&c.p===FIX)?FIX:board?WAIT:YET],
+    ['加速度センサー',c.k==='acc'?'左上のコネクターを差し直す':'',!got?YET:c.k==='acc'?FIX:OK],
+    ['GPS',c.k==='gps'?c.d:'',!got||c.k==='acc'?YET:c.k==='gps'?c.p:OK],
+    ['歩くと線が出る',c.k==='ok'&&!walk?'10歩あるく':'',c.k==='ok'?(walk?OK:WAIT):YET]];
+  o+=r(800,82,394,752,'#fff');rows.forEach((s,k)=>{const y=82+k*188;if(k)o+=r(824,y,346,1.5,RL);o+=n(824,y+72,k+1,56,INK)+j(866,y+66,s[0],24,INK,900)+pill(1084,y+38,...s[2]);const t=s[1];if(t)(t.length>17?[t.slice(0,17),t.slice(17)]:[t]).forEach((u,q)=>o+=j(866,y+106+q*28,u,18,INK,700))});
+  return o;
+}
+function vTest5(){
+  const A=[0,1,2,3,4].map(check),ok=A.filter(c=>c.k==='ok').length,sm=A.filter(c=>c.k==='smp').length,need=N-sm,bad=A.map((c,i)=>c.k==='ok'||c.k==='smp'?-1:i).filter(i=>i>=0);
+  let o='';for(let k=0;k<5;k++)o+=r(k*88,0,88,H,k%2?G1:G2);
+  o+=r(440,82,754,752,'#fff')+bar(0);const real0=!board&&!anyReal();
+  o+=j(28,146,real0?'ボードをつなぎます':ok===need?(sm?'本物はつながりました':'全員つながりました'):'つながった人',28,'#fff',900);
+  o+=real0?j(28,190,'ボードの電源を入れて、',20,'#fff')+j(28,220,'黄色いボタンを押します',20,'#fff'):nu(22,370,ok,250,` ／ ${need}人`,'#fff',34);
+  if(!real0)o+=bad.length?j(28,430,'まだの人',20,YEL,900)+bad.map((i,k)=>mark(52+k*66,474,i,26)).join(''):j(28,430,'練習を始められます',22,YEL,900);
+  if(sm)o+=tag(28,560)+j(82,560,`${sm}人は作った数字です`,17,'#fff');
+  if(say)o+=j(28,610,say.slice(0,20),17,YEL,900)+j(28,636,say.slice(20),17,YEL,900);
+  o+=r(0,658,440,176,DK)+(!real0&&!bad.length&&ok?conBtn(28,678,184)+btn(228,678,184,'練習中へ','golive',YEL,INK,60):conBtn(28,678,384))+(sm||!smp?btn(28,758,384,smp?'見本を消す（本物だけにする）':'見本を出す','smp'):'');
+  A.forEach((c,i)=>{const y=82+i*150;if(i)o+=r(464,y,706,1.5,RL);o+=mark(498,y+75,i,30)+j(546,y+68,'選手'+(i+1),26,INK,900)+(c.k==='smp'?tag(546+92,y+66):'')+j(546,y+104,c.t,18,c.p===FIX?BD:INK,700)+(c.d?j(546,y+132,'→ '+c.d,18,INK,900):'')+pill(1084,y+56,...c.p)});
+  return o;
 }
 
-// 緯度と経度の差を、東へ何m・北へ何mに直す
-function toXY(o, p) {
-  return { x: (p.lng - o.lng) * 111320 * Math.cos(o.lat * Math.PI / 180), y: (p.lat - o.lat) * 111320 };
+// ===== 練習中 =====
+function strip(){if(!anyReal())return'';const run=ses&&!ses.t1;if(!board&&run)return btn(28,94,150,'練習を終える','end')+btn(190,94,196,busy?'つないでいます':'つなぎ直す','connect',YEL,INK);
+  return btn(28,94,150,run?'練習を終える':'練習を始める',run?'end':'start',run?'transparent':YEL,run?'#fff':INK)+(cal?btn(190,94,196,'グラウンドの線を外す','uncal'):calStep?btn(190,94,150,calStep===1?'左の角に立った':'右の角に立った','cal',YEL,INK)+btn(352,94,90,'やめる','calx'):btn(190,94,196,'グラウンドを合わせる','cal'))}
+const calSay=()=>note||(calStep===1?'左手前の角でボードを持って5秒立つ':calStep===2?'同じ側の右の角まで歩き、5秒立つ':'');
+const late=s=>s.smp?'':s.age>CUT?`${ms(s.age)} 届いていません`:!s.z.ok?'GPSが切れています':'';
+function clock(s){const cs=calSay();if(cs)return j(456,122,cs,16,YEL,900);if(ses&&anyReal())return n(818,130,ms((ses.t1||now())-ses.t0),58,'#fff','end');return anyReal()?j(818,122,'「練習を始める」で0から数えます',16,YEL,700,'end'):n(818,130,ms(s?s.el:0),58,'#fff','end')}
+function vLive(){
+  const A=(many?five():[one()]).map(stat),S=A.filter(Boolean),pr=proj();let all=[];S.forEach(s=>all=all.concat(drawn(s.R).map(pr)));
+  const g=ground(20,150,800,many?483:664,all);let o=r(0,0,W,H,DK)+bar(1)+g.o+`<g clip-path="url(#${g.id})">`;
+  if(!many&&S[0])o+=path(g,S[0].R,pr,'#fff',2.5,-1,999,.6);
+  S.forEach(s=>o+=path(g,s.R.slice(Math.max(0,idx(s.R,s.t1-30))),pr,C[s.i],many?6:8));o+='</g>';
+  const M=S.filter(s=>s.smp||(s.z.ok&&s.age<=OLD)).map(s=>{const p=pr(s.z);return{i:s.i,x:g.X(p),y:g.Y(p)}});
+  for(let z=0;z<40;z++)for(let a=0;a<M.length;a++)for(let b=a+1;b<M.length;b++){const p=M[a],q=M[b],dx=q.x-p.x||1,dy=q.y-p.y,d=Math.hypot(dx,dy);if(d<44){const m=(44-d)/2/d;p.x-=dx*m;p.y-=dy*m;q.x+=dx*m;q.y+=dy*m}}
+  M.forEach(p=>o+=mark(p.x,p.y,p.i,many?20:26));
+  o+=strip()+(anyReal()?'':j(28,122,many?'線は直近30秒の動き':'太い線は直近30秒',17,'#fff',400))+clock(S[0])+r(840,82,354,752,'#fff');
+  if(!many){const s=S[0],i=s?s.i:solo(),t=s?late(s):'まだ届いていません',go=s&&!t;o+=mark(884,122,i,20)+j(916,130,`選手${i+1}`,22,INK,900)+(s&&s.smp?tag(992,129):'')+(t?j(1170,130,t,15,BD,900,'end'):'');
+    return o+r(864,158,306,3,INK)+j(864,200,'速さ',22)+nu(858,370,go&&s.z.v!==null?f0(s.z.v):'--',210,'km/h',INK,26)+r(864,420,306,3,INK)+j(864,462,'走った距離',22)+nu(858,620,s?f0(s.D):'--',s&&s.D>=1000?140:200,'m',INK,26)+(s&&t?j(864,656,'届いた所までの距離',16,INK,400):'')}
+  const ml=Math.max(1,...S.map(s=>s.last3||0)),Z=S.some(s=>!s.smp)?S.filter(s=>!s.smp):S,k=Math.max(0,...Z.map(s=>s.min.length)),av=[...Array(k)].map((_,m)=>{const v=Z.map(s=>s.min[m]).filter(x=>x!=null);return v.length===Z.length?v.reduce((a,b)=>a+b,0)/v.length:null});
+  o+=j(28,680,(Z.length===1?`選手${Z[0].i+1}`:`${Z.length}人の平均`)+'　1分ごとに走った距離',17,'#fff');
+  if(k){const mxv=Math.max(1,...av.map(v=>v||0)),bw=Math.min(60,790/k);av.forEach((v,m)=>{if(v!==null){const h=v/mxv*100;o+=r(28+m*bw,812-h,bw-6,h,m===k-1?YEL:'#fff')}});if(av[k-1]!=null)o+=n(818,684,f0(av[k-1])+' m',34,YEL,'end')}else o+=j(818,680,'1分たつと出ます',17,'#fff',400,'end');
+  o+=j(864,116,'直近3分の動き（1分あたりm）',16);
+  for(let i=0;i<N;i++){const y=130+i*140,s=A[i];if(i)o+=r(864,y,306,1.5,RL);o+=mark(884,y+38,i,19)+j(914,y+46,'選手'+(i+1),19,INK,900)+(s&&s.smp?tag(980,y+45):'');
+    if(!s){o+=j(864,y+104,'まだ届いていません',16,INK,400);continue}const t=late(s);
+    o+=n(1170,y+62,s.last3===null||t?'--':f0(s.last3),68,INK,'end')+(t?j(864,y+90,t,15,BD,900):r(864,y+80,306,12,'#d9dfdb')+r(864,y+80,306*(s.last3||0)/ml,12,INK))+j(864,y+120,'走った距離',14,INK,400)+n(942,y+121,f0(s.D)+' m',24)+j(1040,y+120,'高速走',14,INK,400)+n(1170,y+121,f0(s.H)+' m',24,INK,'end')}
+  return o;
 }
 
-// ===== 4. 空から見た線を描く（縦も横も1mが同じ長さ）=====
-function draw() {
-  const cv = $('c'), r = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, c = cv.getContext('2d');
-  cv.width = W * r; cv.height = H * r; c.scale(r, r);
-  for (let x = 0; x < W; x += 200) { c.fillStyle = '#207544'; c.fillRect(x, 0, 100, H); }
-  if (!track.length || W < 100) return;
-
-  const P = track.map(p => ({ ...toXY(track[0], p), p }));
-  const xs = P.map(q => q.x), ys = P.map(q => q.y);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const s = Math.min((W - 100) / Math.max(x1 - x0, 20), (H - 170) / Math.max(y1 - y0, 20));   // 1mを何ドットで描くか
-  const X = x => W / 2 + (x - (x0 + x1) / 2) * s, Y = y => H / 2 + 10 - (y - (y0 + y1) / 2) * s;
-
-  c.lineWidth = 6; c.lineCap = 'round';
-  for (let i = 1; i < P.length; i++) {
-    if (P[i].p.cut) continue;
-    c.strokeStyle = P[i].p.spd >= 18 ? '#ff4326' : '#ffd21f';       // 時速18km以上は赤
-    c.beginPath(); c.moveTo(X(P[i - 1].x), Y(P[i - 1].y)); c.lineTo(X(P[i].x), Y(P[i].y)); c.stroke();
-  }
-  const dot = (q, f) => { c.beginPath(); c.arc(X(q.x), Y(q.y), 9, 0, 7); c.fillStyle = f; c.fill(); c.lineWidth = 3; c.strokeStyle = '#0d1f16'; c.stroke(); };
-  dot(P[0], '#fff'); dot(P[P.length - 1], '#ffd21f');
-
-  // ものさし
-  const bar = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(m => m * s >= 70) || 10000;
-  c.fillStyle = '#0c3a20'; c.fillRect(0, H - 44, W, 44);
-  c.fillStyle = '#fff'; c.fillRect(24, H - 20, bar * s, 4);
-  c.font = '700 16px sans-serif';
-  c.fillText(bar + 'm', 34 + bar * s, H - 14);
-  c.fillText('白丸＝はじめ　黄丸＝いま　赤線＝時速18km以上　上が北', 96 + bar * s, H - 14);
+// ===== 練習後 =====
+const miss=s=>s.smp||s.cov>=.95?'':`${ms(s.miss)} 取れていない`;               // 95%より少なければ、取れなかった時間を書く
+const good=s=>s.smp||s.cov>=.8;                                              // 80%より少なければ、合計を出さない
+function after(){if(pic||!anyReal())return'';return btn(28,94,150,'CSVで保存','csv',YEL,INK)+btn(190,94,armed>now()?300:150,armed>now()?(saved?'もう一度押すと消えます':'CSVがまだです。押すと消えます'):'消して最初から','clear',armed>now()?BD:'transparent')}
+function vOne(m){
+  const s=stat(m),pr=proj(),x=pic||!anyReal()?28:510;let o=r(0,0,W,H,DK)+bar(2)+after();
+  if(!s)return o+j(W/2,430,'まだ記録がありません',26,'#fff',900,'middle');
+  const g=ground(20,150,800,483,drawn(s.R).map(pr));
+  o+=g.o+`<g clip-path="url(#${g.id})">`+path(g,s.R,pr,'#fff',1.8,-1,999,.6)+path(g,s.R,pr,YEL,5,HSR,24)+path(g,s.R,pr,RED,7,24)+'</g>';
+  o+=mark(x+20,116,s.i,20)+j(x+50,124,'選手'+(s.i+1),22,'#fff',900)+(s.smp?tag(x+126,123):'');
+  [['18km/h以上',YEL,0],['24km/h以上',RED,1]].forEach(z=>{const a=pic||!anyReal()?570+z[2]*130:690,b=pic||!anyReal()?113:102+z[2]*22;o+=r(a,b,24,7,z[1])+j(a+30,b+9,z[0],14,'#fff')});
+  const M=s.min,mxv=Math.max(1,...M.map(v=>v||0)),bw=Math.min(60,790/Math.max(1,M.length)),top=M.indexOf(mxv);
+  o+=j(28,680,'1分ごとに走った距離',17,'#fff');M.forEach((v,k)=>{if(v!==null){const h=v/mxv*98;o+=r(28+k*bw,808-h,bw-5,h,k===top?YEL:'#fff')}});
+  o+=M.length?(top>=0?j(818,680,`いちばん走った1分は${top}分から　${f0(mxv)}m`,17,YEL,900,'end'):'')+j(28,828,'0分',13,'#fff',400)+j(28+M.length*bw,828,M.length+'分',13,'#fff',400,'end'):j(28,750,'1分たつと出ます',17,'#fff',400);
+  o+=r(840,82,354,752,YEL)+(many&&!pic?tap('data-go="2"','全員を見る',r(1040,96,130,40,INK,'rx="20"')+j(1105,122,'全員を見る',16,'#fff',700,'middle')):'');
+  const ok=good(s);o+=j(864,126,'走った距離',20,INK,900)+(ok?nu(858,262,f0(s.D),s.D>=10000?115:140,'m',INK,24):n(858,262,'--',140))+(miss(s)?j(864,302,miss(s)+(ok?'分は入っていない':'ので出さない'),16,BD,900):'');
+  [['高速走（18km/h以上）',ok?f0(s.H):'--','m',20],['最高の速さ',s.vm===null?'--':f0(s.vm),'km/h',46],['ダッシュ',ok?s.K:'--','回',20]].forEach((z,k)=>{const y=330+k*166;o+=r(864,y,306,3,INK)+j(864,y+42,z[0],20)+nr(1170,y+126,z[1],104,z[2],20,z[3])});
+  return o;
 }
+function vAll(){
+  let o=r(0,0,W,H,DK)+bar(2)+after();const A=five().map(stat),pr=proj(),md=Math.max(1,...A.map(s=>s?s.D:0)),cw=W/5;let all=[];A.forEach(s=>{if(s)all=all.concat(drawn(s.R).map(pr))});
+  const top=pic?92:148,fh=560-top;if(!pic)o+=j(W-24,122,'選手を押すと、1人ずつ見られます',17,'#fff',400,'end');
+  A.forEach((s,i)=>{const x0=i*cw,g=ground(x0+10,top,cw-20,fh,all,true);o+=g.o+`<g clip-path="url(#${g.id})">`+(s?path(g,s.R,pr,C[i],1.8,-1,999,.8)+path(g,s.R,pr,C[i],5,HSR):'')+'</g>'+mark(x0+36,top+26,i,19);
+    const y=572;o+=r(x0+(i?1:0),y,cw-(i?1:0),H-y,'#fff')+j(x0+14,y+30,'選手'+(i+1),19,INK,900)+(s&&s.smp?tag(x0+80,y+29):'');
+    if(!s){o+=j(x0+14,y+80,'記録がありません',16,INK,400);return}
+    const ok=good(s);o+=(miss(s)?j(x0+cw-12,y+29,miss(s),12,BD,900,'end'):'')+(ok?nu(x0+12,y+102,f0(s.D),s.D>=10000?68:80,'m',INK,20):n(x0+12,y+102,'--',80))+r(x0+14,y+116,cw-28,12,'#d9dfdb')+(ok?r(x0+14,y+116,(cw-28)*s.D/md,12,INK):'');
+    [['高速走',ok?f0(s.H):'--','m',15],['最高の速さ',s.vm===null?'--':f0(s.vm),'km/h',38],['ダッシュ',ok?s.K:'--','回',16]].forEach((z,k)=>{const yy=y+166+k*42;o+=j(x0+14,yy,z[0],15)+nr(x0+cw-14,yy+3,z[1],34,z[2],15,z[3])+(k<2?r(x0+14,yy+13,cw-28,1.2,RL):'')});
+    o+=tap(`data-one="${i}"`,`選手${i+1}を見る`,r(x0+4,top,cw-8,H-top-4,'transparent'))});
+  return o;
+}
+const render=()=>view===0?vTest():view===1?vLive():!many?vOne(one()):who>=0?vOne(man(who)):vAll();
 
-// ===== 5. CSVで保存する =====
-$('csv').onclick = async () => {
-  const two = n => String(n).padStart(2, '0');
-  const day = d => d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds());
-  const names = [...new Set(rows.flatMap(p => Object.keys(p.more)))];
-  const head = ['日時', '緯度', '経度', '速さ(km/h)', '加速度(G)', ...names].join(',');
-  const body = rows.map(p => [day(p.time), p.lat.toFixed(7), p.lng.toFixed(7), p.spd, p.acc, ...names.map(k => p.more[k] ?? '')].join(',')).join('\r\n');
-  const name = 'schoomy_rugby_' + day(new Date()).replace(/[-:]/g, '').replace(' ', '_').slice(0, 13) + '.csv';
-  const file = new File(['\uFEFF' + head + '\r\n' + body + '\r\n'], name, { type: 'text/csv' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {   // iPadは共有の画面から「ファイルに保存」
-    try { await navigator.share({ files: [file] }); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = name;
-  a.click();
+// ===== 操作 =====
+const $=i=>document.getElementById(i);let shown='';
+function draw(){const o=render();if(o!==shown){shown=o;$('s').innerHTML=o}}
+const last=()=>Object.fromEntries(P.map((p,i)=>[i,p.L.length?{D:p.D,H:p.H,K:p.K}:0]).filter(a=>a[1]));
+const stamp=d=>{const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())};
+async function save(file){                                               // iPadは共有の画面から「ファイルに保存」
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return true}catch(e){if(e.name==='AbortError')return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();return true}
+const ACT={
+  connect,many(){many=!many;who=-1},smp(){smp=!smp},golive(){view=1},
+  start(){ses={t0:now(),t1:0,base:last()}},end(){ses.t1=now();view=2;who=-1;keep()},
+  uncal(){cal=null},calx(){calStep=0;note=''},
+  cal(){note='';if(!calStep){calStep=1;return}
+    const a=P.map(p=>p.L.filter(x=>x.ok&&now()-x.t<6)).sort((x,y)=>y.length-x.length)[0];if(a.length<3){note='位置がまだです。少し待って、もう一度';return}
+    const av=k=>a.reduce((s,x)=>s+x[k],0)/a.length,p=[av('lat'),av('lng')];if(calStep===1){calA=p;calStep=2;return}
+    const d=Math.hypot((p[1]-calA[1])*mx(p[0]),(p[0]-calA[0])*111320);if(d<30){note=`左の角から${f0(d)}mです。もっと離れる`;return}
+    cal={a:calA,b:p};calStep=0},
+  async csv(){                                                           // 届いた行を全部（見本は入れない）
+    const rows=P.flatMap(p=>p.raw).sort((a,b)=>a[0]-b[0]),names=[...new Set(rows.flatMap(a=>Object.keys(a[3])))].filter(k=>k!=='spd'&&k!=='abs'&&k!=='no'),mul=rows.some(a=>a[3].no);
+    const body=[(mul?['選手']:[]).concat('日時','緯度','経度','速さ(km/h)','加速度(G)',names).join(',')].concat(rows.map(a=>(mul?[a[3].no||1]:[]).concat(stamp(new Date(a[0]*1000)),a[1].toFixed(7),a[2].toFixed(7),a[3].spd,a[3].abs,names.map(k=>a[3][k]??'')).join(','))).join('\r\n');
+    if(await save(new File(['\uFEFF'+body+'\r\n'],'schoomy_rugby_'+stamp(new Date()).replace(/[-:]/g,'').replace(' ','_').slice(0,13)+'.csv',{type:'text/csv'})))saved=true;keep();draw()},
+  clear(){if(armed<now()){armed=now()+4;return}armed=0;P=P.map(blank);ses=null;saved=true;view=0;who=-1;keep()},
+  async pic(){pic=true;const o=render();pic=false;const st=document.querySelector('style').textContent.match(/@font-face\{[^}]*\}/)[0],im=new Image();
+    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W*2}" height="${H*2}" viewBox="0 0 ${W} ${H}"><style>${st}</style>${o}</svg>`);await im.decode();
+    const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const x=c.getContext('2d');x.drawImage(im,0,0);await new Promise(f=>setTimeout(f,150));x.drawImage(im,0,0);   // 文字の形が1回目に間に合わないことがある
+    $('pic').querySelector('img').src=c.toDataURL('image/png');$('pic').style.display='flex';
+    c.toBlob(b=>$('pv').onclick=()=>save(new File([b],'schoomy_rugby_'+stamp(new Date()).replace(/[-:]/g,'').replace(' ','_')+'.png',{type:'image/png'})))}
 };
-
-let sure = 0;
-$('clear').onclick = () => {
-  if (Date.now() - sure > 4000) {                                   // 1回目は確かめるだけ
-    sure = Date.now();
-    $('clear').textContent = 'もう一度押すと消えます';
-    setTimeout(() => $('clear').textContent = '消して最初から', 4000);
-    return;
-  }
-  sure = 0;
-  $('clear').textContent = '消して最初から';
-  rows = []; track = []; dist = max = before = 0; gap = true;
-  for (const id of ['spd', 'max', 'dist', 'acc', 'lat', 'lng']) $(id).textContent = '--';
-  $('more').hidden = true;
-  $('csv').disabled = $('clear').disabled = true;
-  draw();
-};
-
-function say(t) { $('say').textContent = t; }
-addEventListener('resize', draw);
-draw();
-</script>
-</body>
-</html>
+function act(e){const b=e.target.closest('.b');if(!b)return;const d=b.dataset;if(d.go){view=+d.go;who=-1}else if(d.one)who=+d.one;else ACT[d.act]();draw()}
+$('s').addEventListener('click',act);$('s').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act(e)}});
+$('pc').onclick=()=>$('pic').style.display='none';
+load();
+setInterval(()=>{if(!anyReal())sNow=sNow>=1799?300:sNow+.5;if(anyReal()&&now()-kept>10&&!saved)keep();if($('pic').style.display!=='flex')draw()},500);draw();
+</script></body></html>
