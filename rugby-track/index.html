@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ラグビーの軌跡 v3.2（2026-12-27） -->
+<!-- ラグビーの軌跡 v3.3（2026-12-27） -->
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ラグビーの軌跡</title>
 <style>
@@ -20,7 +20,7 @@ html,body{margin:0;height:100%;background:#0c3a20;overflow:hidden}
 <div id="pic"><img alt="画面の画像"><p>画像を長押しして「写真に保存」</p><div class="pb"><button id="pv">ファイルに保存</button><button id="pc">閉じる</button></div></div>
 <script>
 // W・H は、保存する画像の大きさ
-const W=1194,XW=0,H=834,N=5,MOVE=2,HSR=18,DASH_END=16,CUT=5,OLD=3,VER='画面 v3.2　12/27 16:55更新';
+const W=1194,XW=0,H=834,N=5,MOVE=2,HSR=18,DASH_END=16,CUT=5,OLD=3,VER='画面 v3.3　12/27 17:35更新';
 // きまり：時速2km以下は止まっているとみなす／5秒より間があいたら線も距離もつながない／3秒より古い位置と速さは出さない
 
 // ===== 1. ボードとつなぐ（iPadはBluefy、パソコンはChrome）=====
@@ -52,18 +52,17 @@ function readLine(line){
   if(!('spd'in v)||!('abs'in v))return;
   add([now(),+m[1],+m[2],v]);
 }
-const blank=()=>({L:[],raw:[],D:0,H:0,K:0,before:0,gap:true,fast:0,q:null,inD:false,sid:-1,seq:-1,c:[0,0,0],l:[0,0,0],max:0,pv:-1,J:0});
+const blank=()=>({L:[],raw:[],D:0,H:0,K:0,before:0,gap:true,fast:0,q:null,inD:false,sid:-1,seq:-1,c:[0,0,0],l:[0,0,0],max:0,pv:-1});
 let P=[...Array(N)].map(blank);
 // 速く走った所（h=1）は、時速18km以上が2行続いた所だけ。続いた1行目も入れる。3秒より間があいたら、続いたとみなさない。線の太さと距離は、同じきまりで決める
 function fastRow(p,r,sum){const b=p.q;p.q=r;if(!b||r.t-b.t>OLD||r.v<HSR||b.v<HSR)return;
   if(sum)p.H+=r.m+(b.h?0:b.m);r.h=b.h=1}
 function add(a){                                                         // a=[時刻, 緯度, 経度, 値]
-  const[t,lat,lng,v]=a,i=(v.no||1)-1,p=P[i];if(!p)return;const ok=lat!==0,s=v.spd,sums='dist'in v;let m=0,jp=false;
+  const[t,lat,lng,v]=a,i=(v.no||1)-1,p=P[i];if(!p)return;const ok=lat!==0,s=v.spd,sums='dist'in v;let m=0,jp=0;
   if(sums){                                                        // 合計をボードが数えているとき
     if(v.sid===p.sid&&v.seq===p.seq)return;const l=[v.dist,v.hsr,v.dash];
     if(p.sid>=0&&v.sid!==p.sid)p.c=p.c.map((x,k)=>x+p.l[k]);             // 電源を入れ直したら、前の合計に続ける
-    const z=p.L[p.L.length-1];p.sid=v.sid;p.seq=v.seq;p.l=l;[p.D,p.H,p.K]=l.map((x,k)=>x+p.c[k]);
-    jp=!!z&&t-z.t>CUT;if(!z)p.J=p.D;else if(jp)p.J+=p.D-z.D;                // J＝1分ごとと直近3分に入れない分（最初に届いた合計と、5秒より長くあいた前後の差）
+    const z=p.L[p.L.length-1];jp=z&&t-z.t>CUT?v.sid!==p.sid?2:1:0;p.sid=v.sid;p.seq=v.seq;p.l=l;[p.D,p.H,p.K]=l.map((x,k)=>x+p.c[k]);
   }else if(ok){
     const sec=t-p.before;p.before=t;if(sec>CUT)p.gap=true;if(sec>OLD)p.fast=0;
     if(!p.L.length||s>MOVE){if(!p.gap){m=s/3.6*sec;p.D+=m}p.gap=false}   // 距離＝速さ×時間
@@ -71,7 +70,7 @@ function add(a){                                                         // a=[�
     if(s<DASH_END)p.inD=false;
   }
   const r={t,ok,lat,lng,v:ok?s:null,g:v.abs,m};if(ok)fastRow(p,r,!sums);
-  r.D=p.D;r.H=p.H;r.K=p.K;r.J=p.J;r.jp=jp;p.L.push(r);p.raw.push(a);dirty=true;if(!csvOK||(ses&&!ses.t1))saved=false;
+  r.D=p.D;r.H=p.H;r.K=p.K;r.jp=jp;p.L.push(r);p.raw.push(a);dirty=true;if(!csvOK||(ses&&!ses.t1))saved=false;
 }
 
 // ===== 3. 記録を残す（ページを閉じても、12時間は戻る）=====
@@ -133,15 +132,34 @@ function man(i){
   return{i,L:SP[i].L,smp:true,now:t,t0:0,t1:t};
 }
 const idx=(L,t)=>{let a=0,b=L.length;while(a<b){const m=a+b>>1;L[m].t<=t?a=m+1:b=m}return a-1};
+// ボードが合計を数える形の、u番の行のあとからw番の行までに動いた距離。最初に届いた合計は0として数える
+const dSum=(L,u,w)=>L[w].D-(u<0?L[0].D:L[u].D);
+// 途切れが、時刻kから先に収まっているか。行は1秒ごとなので、kの1.5秒前までの行は、kの行とみなす
+const inside=(L,u,w,k)=>{for(let n=u+1;n<=w;n++)if(L[n].jp===2||(L[n].jp&&n===u+1&&k-L[u].t>1.5))return false;return true};
+// 直近3分（1分あたり）。途切れがあれば、届いた秒数で割る。合計を数える形で、3分の中に収まる途切れは、合計の差をそのまま使う。届いた分が60秒（仮置き）未満なら出さない
+function near3(m,sm,a,b,el,z){
+  if(el<60)return null;const{L,t0,t1}=m,win=Math.min(180,el),w0=el<180?t0:t1-180,u=idx(L,w0),e=idx(L,t1);
+  let d=sm?dSum(L,u,e):z.D-(el>=180&&u>a?L[u].D:b.D),lost=0,c=0;
+  if(!m.smp){
+    const none=w0<=t0?w0:-1e9;let k=u;while(k>=0&&!L[k].ok)k--;
+    let p=k>=0?L[k].t:u<0?none:-1e9,q=u>=0?L[u].t:none,cov=0;          // p＝最後に位置が取れた時、q＝最後に行が届いた時、cov＝その間の、行の途切れの秒
+    for(let n=u+1;n<=e;n++){const r=L[n];
+      if(sm&&r.t-q>CUT){const s=r.t-Math.max(q,w0);cov+=s;if(n===0||r.jp===2||(n===u+1&&w0-q>1.5)){lost+=s;c++;if(n)d-=r.D-L[n-1].D}}
+      q=r.t;if(!r.ok)continue;
+      if(r.t-p>CUT){const s=r.t-Math.max(p,w0)-(sm?cov:0);if(s>.01){lost+=s;c++}}p=r.t;cov=0}
+    if(sm&&t1-q>CUT){lost+=t1-q;cov+=t1-q;c++}
+    if(t1-p>CUT){const s=t1-Math.max(p,w0)-(sm?cov:0);if(s>.01){lost+=s;c++}}
+  }
+  return lost?win-lost+c<60?null:d/((win-lost)/60):d/(win/60)}
 function stat(m){
   if(!m)return null;const{L,t0,t1}=m,z=L[idx(L,t1)];if(!z||z.t<=t0)return null;
-  const a=idx(L,t0),sm=!m.smp&&P[m.i].sid>=0,b=m.base||L[a]||(sm&&ses?L[0]:{D:0,H:0,K:0}),eD=r=>sm?r.D-r.J:r.D,b0=sm?(a<0?0:eD(L[a])):b.D,R=L.slice(a+1,idx(L,t1)+1),el=t1-t0;let vm=null,ok=0,p=null;
+  const a=idx(L,t0),sm=!m.smp&&P[m.i].sid>=0,b=m.base||L[a]||(sm&&ses?L[0]:{D:0,H:0,K:0}),R=L.slice(a+1,idx(L,t1)+1),el=t1-t0;let vm=null,ok=0,p=null;
   for(const r of R){if(r.ok)ok++;if(p&&r.v!==null&&p.v!==null&&r.t-p.t<=OLD)vm=Math.max(vm||0,Math.min(r.v,p.v));p=r}   // 最高の速さは、2回続けて出た値だけ
-  const min=[],why=[];for(let k=t0;k+60<=t1+.5;k+=60){const u=idx(L,k),w=idx(L,k+60);const q=L.slice(u+1,w+1),c=q.filter(x=>x.ok).length;const jq=q.some(x=>x.jp);min.push(c<48||jq?null:Math.max(0,eD(L[w])-(u>a?eD(L[u]):b0)));why.push(c>=48&&!jq?'':q.length<48||jq?'届いて|いない':'位置|なし')}   // 8割取れなかった1分は出さない
-  const u=idx(L,t1-180),last3=el<60?null:(eD(z)-(el>=180&&u>a?eD(L[u]):b0))/(Math.min(180,el)/60);
+  const min=[],why=[];for(let k=t0;k+60<=t1+.5;k+=60){const u=idx(L,k),w=idx(L,k+60);const q=L.slice(u+1,w+1),c=q.filter(x=>x.ok).length;const no=sm&&!inside(L,u,w,k);min.push(c<48||no?null:Math.max(0,sm?dSum(L,u,w):L[w].D-(u>a?L[u].D:b.D)));why.push(c>=48&&!no?'':q.length<48||no?'届いて|いない':'位置|なし')}   // 8割取れなかった1分は出さない
+  const last3=near3(m,sm,a,b,el,z);
   let lose=0,lt=t0,ng=0,np=0;for(const r of R){if(!r.ok){ng++;continue}if(r.t-lt>CUT){lose+=r.t-lt-1;np+=ng}ng=0;lt=r.t}
   const miss=Math.max(0,el-ok),nogps=R.length-ok,e=m.smp?z:L[L.length-1];
-  return{...m,z,R,el,eD,b0,D:z.D-b.D,H:z.H-b.H,K:z.K-b.K,vm,min,why,last3,age:m.now-e.t,gps:e.ok,miss,nogps,lose:ses&&!m.smp&&P[m.i].sid<0?Math.round(lose):0,pos:np*2>lose,cov:el>5?Math.min(1,ok/el):1};
+  return{...m,z,R,el,sm,D:z.D-b.D,H:z.H-b.H,K:z.K-b.K,vm,min,why,last3,age:m.now-e.t,gps:e.ok,miss,nogps,lose:ses&&!m.smp&&P[m.i].sid<0?Math.round(lose):0,pos:np*2>lose,cov:el>5?Math.min(1,ok/el):1};
 }
 const used=()=>[...Array(use).keys()],five=()=>used().map(man),one=()=>man(solo());
 
@@ -508,7 +526,7 @@ function m2five(A){const m=meanOf(A),k=m.av.length,ml=Math.max(1,...A.filter(s=>
     av:m.av,name:m.E.length===1?`選手${m.E[0]+1}・1分ごと`:`${m.E.length}人の平均・1分ごと`,E:m.E.length,prev:k?'直前の1分 '+(m.av[k-1]==null?(/位置/.test(m.why[k-1])?'位置なし':'届いていない'):f0(m.av[k-1])+'m'):''}}
 // 1分ごと。最後の途中の1分は、幅を長さに、高さを1分あたりにする。10秒より短ければ出さない（仮置き）
 function mins(s){const M=s.min.map((v,k)=>({v,w:60,why:s.why[k]})),t=s.t0+60*M.length,q=s.t1-t;
-  if(q>.5&&q<10)M.push({v:0,w:q,skip:1});else if(q>=10){const L=s.L,a=idx(L,s.t0),u=idx(L,t),R=L.slice(u+1,idx(L,s.t1)+1),c=R.filter(x=>x.ok).length,jq=R.some(x=>x.jp);M.push({v:c<Math.floor(q*.8)||jq?null:Math.max(0,s.eD(s.z)-(u>a?s.eD(L[u]):s.b0))/q*60,w:q,why:R.length>=Math.floor(q*.8)&&!jq?'位置':'届いて'})}return M}
+  if(q>.5&&q<10)M.push({v:0,w:q,skip:1});else if(q>=10){const L=s.L,a=idx(L,s.t0),b=s.base||L[a]||{D:0},u=idx(L,t),R=L.slice(u+1,idx(L,s.t1)+1),c=R.filter(x=>x.ok).length,no=s.sm&&!inside(L,u,idx(L,s.t1),t);M.push({v:c<Math.floor(q*.8)||no?null:Math.max(0,s.sm?dSum(L,u,idx(L,s.t1)):s.z.D-(u>a?L[u].D:b.D))/q*60,w:q,why:R.length>=Math.floor(q*.8)&&!no?'位置':'届いて'})}return M}
 function m3(S,s){const M=s?mins(s):[],t=s?miss(s):'',ok=!s||good(s),F=s?s.min:[],mx=Math.max(...F.map(v=>v===null?-1:v),-1),tp=F.indexOf(mx),x=s?gaps(s).x||s.miss:0;
   const arming=armedOn('clear'),hint=arming?null:!S.real?['']:t?(ok?[loseSay({pos:t.startsWith('位置')},x,!s.smp&&P[s.i].sid>=0),1]:[t.startsWith('位置')?`位置が${mj(x)}取れていません`:mj(x)+'届いていません',1,15]):S.ls?['結果は残っています。次は「2 測る」から']:isView(S)?['正しい記録は、記録する端末のCSV']:['次を測る時は、上の「2 測る」を押す'];
   return{s,M,ok,t,D:s?f0(s.D):'--',H:s&&ok?f0(s.H):'--',K:s&&ok?String(s.K):'--',vm:s&&s.vm!==null?s.vm.toFixed(1):'--',vt:(t?'取れた中で':'')+'最高の速さ',bt:t?'1分ごと':'1分ごとに動いた距離',
@@ -562,14 +580,14 @@ function table5(A,x,yh,y,st,k,z){const c=[90,154,210,266].map(v=>x+v*k),w=266*k;
   return(i?r(x,Y-.5,w,1,RL):'')+DOT(x,Y,st-1,i,z*.6)+NM(c[0],Y,st-1,ok?f0(s.D):'--',z,'m',z*.75,INK,'end')+NM(c[1],Y,st-1,ok?f0(s.H):'--',z,'m',z*.75,INK,'end')+NM(c[2],Y,st-1,s.vm===null?'--':s.vm.toFixed(1),z,'',0,INK,'end')+NM(c[3],Y,st-1,ok?s.K:'--',z,'回',z*.75,INK,'end')}).join('')}
 // 2〜5人の、届いていない分。行は届いていて位置だけない人は「位置が」と書く。long は、行を分けて出せる時（\u200b で分ける）
 function manySay(F,long){const n=F.map(s=>NO5[s.i]).join('')+'は',q=F.map(s=>gaps(s).pos),s=F[0],x=mj(gaps(s).x||s.miss),z=long?'\u200b':'';
-  if(F.length>1)return n+(q.every(Boolean)?'位置がない分があります':q.some(Boolean)?'取れていない分があります':'届いていない分があります');
+  if(F.length>1)return(F.length===use?'全員に':n)+(q.every(Boolean)?'位置がない分があります':q.some(Boolean)?'取れていない分があります':'届いていない分があります');
   if(q[0])return`${n}位置が${z}${x}取れていません`;if(!long&&(gaps(s).x||s.miss)>=60)return`${n}${x}届いていません`;
   return`${n}${x}${(gaps(s).x||s.miss)>=60?z:''}`+(P[s.i].sid>=0?'届いていない分があります':`届いていない分が${z}入っていません`)}
 function say5(S,A,long){const F=A.filter(s=>s&&miss(s));return!S.real?['']:F.length?[manySay(F,long),1]:S.ls?['結果は残っています。次は「2 測る」から']:isView(S)?['正しい記録は、記録する端末のCSV']:['次を測る時は、上の「2 測る」を押す']}
 function hint3(S,A,x,z,u){if(armedOn('clear')){const a=saved?['もう一度押すと消えます']:['CSVがまだです。','もう一度押すと消えます'];put('hint',a.map((t,i)=>T(x,a.length>1?226+i*17-u*.2:243-u,17,t,15,RD)).join(''),1)}else{const h=say5(S,A);put('hint',T(x,243-u,18,h[0],z,h[1]?RD:INK),1)}}
 
 // ----- スマホ縦（393×700が基準）と、iPad縦（同じ順番で、大きく）-----
-function dTall(S){const P1=mode==='padP',mg=P1?24:10,kx=(VW-mg*2)/373,X=x=>mg+(x-10)*kx,E=VW-mg,lt=P1?168:142,tiny=!P1&&VH<594,t5=tiny&&many,lh=P1?VH-548:t5?Math.max(170,VH-374):Math.max(220,Math.min(VW*.9,VH-440)),small=!P1&&VH<660,segUp=tiny&&view===0&&!board&&!S.real;
+function dTall(S){const P1=mode==='padP',mg=P1?24:10,kx=(VW-mg*2)/373,X=x=>mg+(x-10)*kx,E=VW-mg,lt=P1?168:142,tiny=!P1&&VH<594,t5=tiny&&many,lh=P1?VH-548:t5?Math.max(170,VH-374):Math.max(220,Math.min(VW*.9,VH-440)),small=!P1&&VH<660,segUp=small&&view===0&&!board&&!S.real;
   const v0=lt+lh+(P1?12:6),vk=P1?228/168:1,V=y=>v0+(y-408)*vk,kv=P1?1.3:1,hk=P1?52/44:1,HY=y=>P1?108+(y-90)*hk:y,kh=P1?1.18:1,A=P1?VH-132:small?VH-62:VH-118,Ah=P1?56:50,py=P1?VH-20-Math.max(48,44/VK):VH-60,ph=P1?Math.max(48,44/VK):44;
   put('band','');const o=P1?{y:0,h:32,z:16,zb:24,vy:34,vh:16,vz:12,bx:mg,bw:84}:{y:0,dy:3,h:25,z:13,zb:20,vy:26,vh:14,vz:11,bx:10,bw:84},bg=drawBand(S,{...o,x:mg,a:'start',vx:E});OUT[0][1]=r(0,0,VW,VH,DK)+r(0,0,VW,P1?106:88,bg);
   const tw=(VW-mg*2-(P1?12:4))/3;drawTabs([0,1,2].map(k=>[mg+k*(tw+(P1?6:2)),tw]),P1?78-Math.max(48,44/VK)/2:41,P1?Math.max(48,44/VK):44,P1?20:15);
