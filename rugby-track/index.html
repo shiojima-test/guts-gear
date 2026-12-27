@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ラグビーの軌跡</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;height:100vh;height:100dvh;min-height:560px;display:grid;grid-template:auto 1fr / 1fr 320px;background:#0c3a20;color:#fff;
+       font-family:"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",Meiryo,sans-serif;font-variant-numeric:tabular-nums}
+  header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 24px}
+  h1{font-size:22px;margin:0 auto 0 0}
+  button{font:inherit;font-weight:700;font-size:16px;min-height:46px;padding:0 20px;border:2px solid #fff;border-radius:6px;background:none;color:#fff;cursor:pointer}
+  button.main{background:#ffd21f;border-color:#ffd21f;color:#0d1f16}
+  button:disabled{opacity:.45;cursor:default}
+  #map{position:relative;overflow:hidden;background:#1a6a3b}
+  canvas{position:absolute;inset:0;width:100%;height:100%}
+  #say{position:absolute;left:24px;top:18px;right:24px;font-size:19px;font-weight:700}
+  aside{background:#fff;color:#0d1f16;padding:6px 24px;overflow:auto}
+  aside div{border-bottom:1.5px solid #b9c4bd;padding:12px 0}
+  aside div:last-child{border:0}
+  dt,.t{font-size:16px;font-weight:700}
+  b{font-size:48px;line-height:1.15}
+  .s b{font-size:25px}
+  .s:has(+ [hidden]){border:0}
+  @media (orientation:portrait){                 /* iPadを縦に持ったとき：値を下に2列で並べる */
+    body{grid-template:auto 1fr auto / 1fr}
+    aside{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+    aside div:nth-last-child(2):nth-child(odd){border:0}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>ラグビーの軌跡</h1>
+  <button id="connect" class="main">スクーミーに接続</button>
+  <button id="csv" disabled>CSVをダウンロード</button>
+  <button id="clear" disabled>消して最初から</button>
+</header>
+<div id="map"><canvas id="c"></canvas><div id="say">「スクーミーに接続」を押して、ブルーボードを選んでください</div></div>
+<aside>
+  <div><span class="t">速さ</span><br><b id="spd">--</b> km/h</div>
+  <div><span class="t">いちばん速かった速さ</span><br><b id="max">--</b> km/h</div>
+  <div><span class="t">距離</span><br><b id="dist">--</b> m</div>
+  <div><span class="t">加速度（この1秒の最大）</span><br><b id="acc">--</b> G</div>
+  <div class="s"><span class="t">緯度・経度</span><br><b id="lat">--</b><br><b id="lng">--</b></div>
+  <div class="s" id="more" hidden></div>
+</aside>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ===== 届いた値をためておく場所 =====
+let rows = [];     // 届いた行ぜんぶ（CSVに保存する）
+let track = [];    // 軌跡の点（位置が変わったときだけ足す）
+let dist = 0, max = 0;
+let before = 0, gap = true;    // 1つ前の行が届いた時刻と、間があいたかどうか
+
+// ===== 1. ブルーボードとつなぐ（iPadはBluefy、パソコンはChrome）=====
+const SERVICE = '6e400001-b5b3-f393-e0a9-e50e24dcca9e';             // プログラムと同じ番号
+const TX = '6e400003-b5b3-f393-e0a9-e50e24dcca9e';
+let board = null, buf = '';
+
+$('connect').onclick = async () => {
+  if (board) { board.gatt.disconnect(); return; }                   // もう一度押すと切る
+  if (!navigator.bluetooth) { say('iPadは「Bluefy」、パソコンはChromeで開いてください'); return; }
+  let d;
+  try {
+    d = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });   // ボードを選ぶ画面が出る
+    say('つないでいます');
+    const server = await d.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE);
+    const tx = await service.getCharacteristic(TX);
+    d.addEventListener('gattserverdisconnected', onCut, { once: true });
+    tx.addEventListener('characteristicvaluechanged', onData);
+    buf = '';
+    await tx.startNotifications();
+  } catch (e) {
+    if (d && d.gatt.connected) d.gatt.disconnect();
+    if (e.name !== 'NotFoundError') say('つながりません。ボードの電源を確かめて、もう一度押してください');
+    return;
+  }
+  board = d;
+  $('connect').textContent = '接続を解除';
+  say('つながりました。データを待っています');
+};
+
+function onCut() {
+  board = null;
+  $('connect').textContent = 'スクーミーに接続';
+  say('接続が切れました。ここまでの線は残っています。もう一度「スクーミーに接続」を押してください');
+}
+
+function onData(e) {                                                // 20文字ずつ届くので、改行までためる
+  buf += new TextDecoder().decode(e.target.value);
+  const lines = buf.split('\n');
+  buf = lines.pop();                                                // 途中までの行は、次に回す
+  lines.forEach(readLine);
+}
+
+// ===== 2. 1行を読む  例：35.1234567, 138.1234567, spd:42.02, abs:1.85 =====
+function readLine(line) {
+  const m = line.match(/^\s*(-?\d+\.\d+), (-?\d+\.\d+)((?:, [^,:]+:-?\d+(?:\.\d+)?)+)\s*$/);
+  if (!m) return;                                                   // 形がちがう行は使わない
+  const v = {};                                                     // 「名前:数字」を全部読む
+  m[3].slice(2).split(', ').forEach(t => { const k = t.lastIndexOf(':'); v[t.slice(0, k)] = +t.slice(k + 1); });
+  if (!('spd' in v) || !('abs' in v)) return;
+  const { spd, abs, ...more } = v;
+  const p = { time: new Date(), lat: +m[1], lng: +m[2], spd, acc: abs, more };
+  rows.push(p);
+  $('csv').disabled = $('clear').disabled = false;
+  $('acc').textContent = p.acc.toFixed(2);
+  showMore(more);
+
+  if (p.lat === 0) {                                                // 位置が取れていない
+    say('GPSの位置をつかまえています。空が見える所で待ってください');
+    for (const id of ['spd', 'lat', 'lng']) $(id).textContent = '--';
+    return;
+  }
+  addPoint(p);
+
+  $('spd').textContent = p.spd.toFixed(1);
+  $('max').textContent = max.toFixed(1);
+  $('dist').textContent = Math.round(dist);
+  $('lat').textContent = p.lat.toFixed(7);
+  $('lng').textContent = p.lng.toFixed(7);
+  say('');
+}
+
+// spdとabsのほかに足した値を、名前つきで出す
+function showMore(more) {
+  const names = Object.keys(more);
+  $('more').hidden = !names.length;
+  $('more').replaceChildren(...names.flatMap(k => {
+    const t = document.createElement('span'), b = document.createElement('b');
+    t.className = 't'; t.textContent = k; b.textContent = more[k];
+    return [t, document.createElement('br'), b, document.createElement('br')];
+  }));
+}
+
+// ===== 3. 軌跡の点を足す =====
+function addPoint(p) {
+  const sec = (p.time - before) / 1000;                             // 1つ前の行から何秒たったか
+  before = p.time;
+  if (sec > 5) gap = true;                                          // 5秒より間があいたら、次の線はつながない
+  if (track.length && p.spd <= 2) return;                           // 時速2km以下は、止まっているときのGPSのずれとみなす
+  p.cut = gap;
+  gap = false;
+  if (!p.cut) dist += p.spd / 3.6 * sec;                            // 距離＝速さ×時間（時速km÷3.6＝1秒に進むm）
+  max = Math.max(max, p.spd);
+  track.push(p);
+  draw();
+}
+
+// 緯度と経度の差を、東へ何m・北へ何mに直す
+function toXY(o, p) {
+  return { x: (p.lng - o.lng) * 111320 * Math.cos(o.lat * Math.PI / 180), y: (p.lat - o.lat) * 111320 };
+}
+
+// ===== 4. 空から見た線を描く（縦も横も1mが同じ長さ）=====
+function draw() {
+  const cv = $('c'), r = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, c = cv.getContext('2d');
+  cv.width = W * r; cv.height = H * r; c.scale(r, r);
+  for (let x = 0; x < W; x += 200) { c.fillStyle = '#207544'; c.fillRect(x, 0, 100, H); }
+  if (!track.length || W < 100) return;
+
+  const P = track.map(p => ({ ...toXY(track[0], p), p }));
+  const xs = P.map(q => q.x), ys = P.map(q => q.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const s = Math.min((W - 100) / Math.max(x1 - x0, 20), (H - 170) / Math.max(y1 - y0, 20));   // 1mを何ドットで描くか
+  const X = x => W / 2 + (x - (x0 + x1) / 2) * s, Y = y => H / 2 + 10 - (y - (y0 + y1) / 2) * s;
+
+  c.lineWidth = 6; c.lineCap = 'round';
+  for (let i = 1; i < P.length; i++) {
+    if (P[i].p.cut) continue;
+    c.strokeStyle = P[i].p.spd >= 18 ? '#ff4326' : '#ffd21f';       // 時速18km以上は赤
+    c.beginPath(); c.moveTo(X(P[i - 1].x), Y(P[i - 1].y)); c.lineTo(X(P[i].x), Y(P[i].y)); c.stroke();
+  }
+  const dot = (q, f) => { c.beginPath(); c.arc(X(q.x), Y(q.y), 9, 0, 7); c.fillStyle = f; c.fill(); c.lineWidth = 3; c.strokeStyle = '#0d1f16'; c.stroke(); };
+  dot(P[0], '#fff'); dot(P[P.length - 1], '#ffd21f');
+
+  // ものさし
+  const bar = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(m => m * s >= 70) || 10000;
+  c.fillStyle = '#0c3a20'; c.fillRect(0, H - 44, W, 44);
+  c.fillStyle = '#fff'; c.fillRect(24, H - 20, bar * s, 4);
+  c.font = '700 16px sans-serif';
+  c.fillText(bar + 'm', 34 + bar * s, H - 14);
+  c.fillText('白丸＝はじめ　黄丸＝いま　赤線＝時速18km以上　上が北', 96 + bar * s, H - 14);
+}
+
+// ===== 5. CSVで保存する =====
+$('csv').onclick = async () => {
+  const two = n => String(n).padStart(2, '0');
+  const day = d => d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds());
+  const names = [...new Set(rows.flatMap(p => Object.keys(p.more)))];
+  const head = ['日時', '緯度', '経度', '速さ(km/h)', '加速度(G)', ...names].join(',');
+  const body = rows.map(p => [day(p.time), p.lat.toFixed(7), p.lng.toFixed(7), p.spd, p.acc, ...names.map(k => p.more[k] ?? '')].join(',')).join('\r\n');
+  const name = 'schoomy_rugby_' + day(new Date()).replace(/[-:]/g, '').replace(' ', '_').slice(0, 13) + '.csv';
+  const file = new File(['\uFEFF' + head + '\r\n' + body + '\r\n'], name, { type: 'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {   // iPadは共有の画面から「ファイルに保存」
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  a.click();
+};
+
+let sure = 0;
+$('clear').onclick = () => {
+  if (Date.now() - sure > 4000) {                                   // 1回目は確かめるだけ
+    sure = Date.now();
+    $('clear').textContent = 'もう一度押すと消えます';
+    setTimeout(() => $('clear').textContent = '消して最初から', 4000);
+    return;
+  }
+  sure = 0;
+  $('clear').textContent = '消して最初から';
+  rows = []; track = []; dist = max = before = 0; gap = true;
+  for (const id of ['spd', 'max', 'dist', 'acc', 'lat', 'lng']) $(id).textContent = '--';
+  $('more').hidden = true;
+  $('csv').disabled = $('clear').disabled = true;
+  draw();
+};
+
+function say(t) { $('say').textContent = t; }
+addEventListener('resize', draw);
+draw();
+</script>
+</body>
+</html>
