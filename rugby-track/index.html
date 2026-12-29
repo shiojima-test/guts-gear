@@ -20,11 +20,12 @@ html,body{margin:0;height:100%;background:#0c3a20;overflow:hidden}
 <div id="pic"><img alt="画面の画像"><p>画像を長押しして「写真に保存」</p><div class="pb"><button id="pv">ファイルに保存</button><button id="pc">閉じる</button></div></div>
 <script>
 // W・H は、保存する画像の大きさ
-const W=1194,XW=0,H=834,N=5,MOVE=2,HSR=18,DASH_END=16,CUT=5,OLD=3,VER='画面 v3.6　12/29 9:55更新';
+const W=1194,XW=0,H=834,N=5,MOVE=2,HSR=18,DASH_END=16,CUT=5,OLD=3,VER='画面 v3.7　12/29 10:10更新';
 // きまり：時速2km以下は止まっているとみなす／5秒より間があいたら線も距離もつながない／3秒より古い位置と速さは出さない
 
 // ===== 1. ボードとつなぐ（iPadはBluefy、パソコンはChrome）=====
 const SERVICE='6e400001-b5b3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5b3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5b3-f393-e0a9-e50e24dcca9e';   // プログラムと同じ番号
+let relay={n:[],t:-99};                                                    // 動いている中継の番号（受信用v2.2が2秒ごとに知らせる）
 let board=null,buf='',say='',busy=false,linkAt=0,link=0,reAt=-99;
 async function connect(){
   if(!navigator.bluetooth){say='BluefyかChromeで開いてください';return}
@@ -46,7 +47,7 @@ function onCut(my){if(my!==link)return;board=null;say='';draw()}
 // ===== 2. 1行を読む  例：35.1234567, 138.1234567, spd:42.02, abs:1.85 =====
 const now=()=>Date.now()/1000;
 function readLine(line){
-  const dm=line.match(/^#rec:(\d+),on:([01]),con:(\d+)\s*$/);if(dm){onDev(dm);return}
+  const dm=line.match(/^#rec:(\d+),on:([01]),con:(\d+)\s*$/);if(dm){onDev(dm);return}const rl=line.match(/^#relay:(\d*)\s*$/);if(rl){relay={n:[...rl[1]].map(Number),t:now()};return}
   const m=line.match(/^\s*(-?\d+\.\d+), (-?\d+\.\d+)((?:, [^,:]+:-?\d+(?:\.\d+)?)+)\s*$/);if(!m)return;   // 形がちがう行は使わない
   const v={};m[3].slice(2).split(', ').forEach(t=>{const k=t.lastIndexOf(':');v[t.slice(0,k)]=+t.slice(k+1)});
   if(!('spd'in v)||!('abs'in v))return;
@@ -259,7 +260,7 @@ function check(i){                                                       // そ�
 // いま届いている値。3秒より古くなったら「--」にして、古い数字を残さない。届いていない値（GPSがまだのときの0など）は出さない
 const hms=t=>new Date(t*1000).toLocaleTimeString('ja-JP',{hour:'numeric',minute:'2-digit',second:'2-digit'});
 function got1(i){const z=P[i].L[P[i].L.length-1],v=z&&P[i].raw[P[i].raw.length-1][3],live=!!board&&z&&now()-z.t<=OLD,g=live&&z.ok;
-  return{lat:g?z.lat.toFixed(6):'--',lng:g?z.lng.toFixed(6):'--',spd:g?v.spd.toFixed(1):'--',abs:live&&v.abs?v.abs.toFixed(2):'--',t:z?hms(z.t):'--',ago:z?mj(Math.max(0,now()-z.t))+'前':'',
+  return{via:live?v.via|0:0,lat:g?z.lat.toFixed(6):'--',lng:g?z.lng.toFixed(6):'--',spd:g?v.spd.toFixed(1):'--',abs:live&&v.abs?v.abs.toFixed(2):'--',t:z?hms(z.t):'--',ago:z?mj(Math.max(0,now()-z.t))+'前':'',
     more:live?Object.entries(v).filter(a=>!['spd','abs','no','sid','seq'].includes(a[0])).map(a=>a[0]+' '+a[1]).join('　'):''}}
 const FAR=['近くに呼ぶ'];
 const lost=()=>anyReal()&&(!board||cutNow());
@@ -519,10 +520,10 @@ function m1(S){                                                          // 「1
     :c.k==='gps'?(c.p===FIX?[c.t,A.length>1?'もっと空が広い所へ動かす':'10分を過ぎました',1]:['GPSを待っています',A.length>1?'空が見える所に置いて待つ':'ふつう2〜10分かかります']):[c.t,c.d,c.p===FIX];
   return{i,all,h,rows,q:got1(i),n:dv&&!many&&board&&!S.ls&&dv.con>1&&c.k!=='gps'&&c.k!=='acc'?dv.con+'台で見ています':''}}
 function m1five(S){const A=used().map(check),ok=A.filter(c=>c.k==='ok').length,sm=A.filter(c=>c.k==='smp').length,need=sel.length-sm,bad=used().filter((i,k)=>!['ok','smp'].includes(A[k].k));
-  const rows=A.map((c,k)=>{const i=sel[k],q=got1(i),v=[q.spd==='--'?'--':q.spd+'km/h',q.abs==='--'?'--':q.abs+'G'].join('　');
+  const rows=A.map((c,k)=>{const i=sel[k],q=got1(i),v=[q.spd==='--'?'--':q.spd+'km/h',q.abs==='--'?'--':q.abs+'G'].concat(q.abs!=='--'&&q.via?['中継'+NO5[q.via-1]]:[]).join('　');
     return c.k==='smp'?['見本',YEL,INK,'','作った数字']:c.k==='ok'?['OK',GR,WH,v,`${q.lat} ${q.lng}　${q.t} ${q.ago}`]
       :[c.p[0],c.p[1],c.p[2],...(c.k==='acc'?['加速度センサーなし','左上のコネクターを差し直す']:c.k==='gps'?(c.p===FIX?['GPSがつかめません'+(q.abs==='--'?'':'　'+q.abs+'G'),'もっと空が広い所へ動かす']:['GPS待ち '+sec1(waitT(i))+(q.abs==='--'?'':'　'+q.abs+'G'),'空が見える所に置いて待つ']):c.k==='cut'||(c.k==='far'&&c.p===FIX)?[S.cut?'接続が切れました':'とぎれています',`最後に届いた ${q.t}　${q.ago}`]:[c.t==='つながっていません'?'':c.t,c.d||''])]});
-  const t=S.ls?[ses?keepSay():isView(S)?viewSay():'練習はまだ始めていません']:board&&S.k==='none'?[down()?'つなぐ端末で、下の黄色を押す':'つなぐ端末で、右下を押す']:busy?['一覧でSchooMy_Rugbyを選ぶ']:!board?[say||(tried?'一覧に出なければ電源を入れ直す':down()?'下の黄色を押す':'右下を押す'),!!(say||tried)]:[`準備ができた${sm?'ボード':'人'} ${ok}／${need}${sm?'台':'人'}`];
+  const t=S.ls?[ses?keepSay():isView(S)?viewSay():'練習はまだ始めていません']:board&&S.k==='none'?[down()?'つなぐ端末で、下の黄色を押す':'つなぐ端末で、右下を押す']:busy?['一覧でSchooMy_Rugbyを選ぶ']:!board?[say||(tried?'一覧に出なければ電源を入れ直す':down()?'下の黄色を押す':'右下を押す'),!!(say||tried)]:[`準備ができた${sm?'ボード':'人'} ${ok}／${need}${sm?'台':'人'}`+(now()-relay.t<6&&relay.n.length?'　中継'+relay.n.map(k=>NO5[k-1]).join(''):'')];
   return{rows,t,h:S.ls?(S.cut?'接続が切れました':'とぎれています'):busy?'つないでいます':!board?'ボードをつなぎます':bad.length?'ボードを確かめます':'全員の準備ができました',s:board&&!S.ls&&bad.length?'まだの人 '+bad.map(i=>NO5[i]).join(''):''}}
 const loseSay=(s,t,sum)=>sum&&s.pos?`位置が${mj(t)}取れていません`:sum?`${mj(t)}届いていない分があります`:t>=60?(s.pos?`位置が${mj(t)}取れていません`:`${mj(t)}届いていません`):s.pos?`位置が${mj(t)}ない分は\u200b入っていません`:`${mj(t)}届いていない分は\u200b入っていません`;
 const calHint=()=>note?[note,1]:calStep===1?['1/2 左手前の角で\u200bボードを持って5秒立つ']:calStep===2?['2/2 同じ側の右の角まで歩き、5秒立つ']:cal&&now()-calAt<5?['グラウンドの線を出しました']:null;
