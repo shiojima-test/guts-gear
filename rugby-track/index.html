@@ -20,12 +20,12 @@ html,body{margin:0;height:100%;background:#0c3a20;overflow:hidden}
 <div id="pic"><img alt="画面の画像"><p>画像を長押しして「写真に保存」</p><div class="pb"><button id="pv">ファイルに保存</button><button id="pc">閉じる</button></div></div>
 <script>
 // W・H は、保存する画像の大きさ
-const W=1194,XW=0,H=834,N=5,MOVE=2,HSR=18,DASH_END=16,CUT=5,OLD=3,VER='画面 v3.9　12/29 10:52更新';
+const W=1194,XW=0,H=834,N=5,MOVE=2,HSR=18,DASH_END=16,CUT=5,OLD=3,VER='画面 v3.10　12/29 11:05更新';
 // きまり：時速2km以下は止まっているとみなす／5秒より間があいたら線も距離もつながない／3秒より古い位置と速さは出さない
 
 // ===== 1. ボードとつなぐ（iPadはBluefy、パソコンはChrome）=====
 const SERVICE='6e400001-b5b3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5b3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5b3-f393-e0a9-e50e24dcca9e';   // プログラムと同じ番号
-let relay={n:[],t:-99,seen:{}},rlOpen=[true,false,false];                                                    // 動いている中継の番号（受信用v2.2が2秒ごとに知らせる）
+let relay={n:[],t:-99,seen:{},pow:{}},rlOpen=[true,false,false];                                                    // 動いている中継の番号（受信用v2.2が2秒ごとに知らせる）
 let board=null,buf='',say='',busy=false,linkAt=0,link=0,reAt=-99;
 async function connect(){
   if(!navigator.bluetooth){say='BluefyかChromeで開いてください';return}
@@ -48,6 +48,7 @@ function onCut(my){if(my!==link)return;board=null;say='';draw()}
 const now=()=>Date.now()/1000;
 function readLine(line){
   const dm=line.match(/^#rec:(\d+),on:([01]),con:(\d+)\s*$/);if(dm){onDev(dm);return}const rl=line.match(/^#relay:(\d*)\s*$/);if(rl){relay.n=[...rl[1]].map(Number);relay.t=now();relay.n.forEach(k=>relay.seen[k]=now());return}
+  const pw=line.match(/^#pow:([\d:,-]*)\s*$/);if(pw){pw[1].split(',').filter(Boolean).forEach(q=>{const[k,d]=q.split(':').map(Number);relay.pow[k]={d,t:now()}});return}
   const m=line.match(/^\s*(-?\d+\.\d+), (-?\d+\.\d+)((?:, [^,:]+:-?\d+(?:\.\d+)?)+)\s*$/);if(!m)return;   // 形がちがう行は使わない
   const v={};m[3].slice(2).split(', ').forEach(t=>{const k=t.lastIndexOf(':');v[t.slice(0,k)]=+t.slice(k+1)});
   if(!('spd'in v)||!('abs'in v))return;
@@ -471,7 +472,7 @@ function drawRelay(x,y,z,a,q){if(!relOK()){put('rl','');put('rlp','');return}
   const[X,Y,W1,h,f]=q,L=f*1.2,n=Math.max(1,K.length),H1=L*2+n*h+(relOld()?h*.6:0);let o=r(X,Y,W1,H1,WH,`rx="6" stroke="${INK}" stroke-width="1.5"`)+T(X+12,Y+4,L*1.7,'中継の様子',f,INK)+T(X+W1-12,Y+4,L*1.7,'閉じる',f*.9,INK,'end');
   if(relOld())o+=T(X+12,Y+L*2,h*.7,'つないだ受信ボードが、前の版です',f,RD)+T(X+12,Y+L*2+h*.7,h*.7,'もう1つのSchooMy_Rugbyを選び直す',f,INK);
   else K.forEach((k,i)=>{const y=Y+L*1.8+i*h,s=relS(k),p=relP(k).map(i=>NO5[i]).join('');o+=r(X+12,y,W1-24,1,RL)+T(X+12,y,h,'中継'+k,f*1.1,INK)+CP(X+12+f*10.4,y+h/2-f*.75,f*1.5,s==='on'?'動いています':s==='off'?'切れています':'まだ',f*.9,s==='on'?GR:s==='off'?RD:GY,s==='yet'?INK:WH,f*5.8)
-    +T(X+W1-12,y,h,s==='on'?(p?p+'が通っています':'通る選手なし'):s==='off'?sec1(now()-relay.seen[k])+'前まで':'電源を確かめる',f*.95,s==='off'?RD:INK,'end')});
+    +T(X+W1-12,y,h,s==='on'?(q=>(q&&now()-q.t<6?(q.d>-70?'強い':q.d>-82?'ふつう':'弱い')+'・':'')+(p?p+'が通っています':'通る選手なし'))(relay.pow&&relay.pow[k]):s==='off'?sec1(now()-relay.seen[k])+'前まで':'電源を確かめる',f*.95,s==='off'?RD:INK,'end')});
   put('rlp',`<g class="b" data-act="relay" role="button" tabindex="0" aria-label="中継の様子を閉じる">${o}</g>`)}
 const viaS=i=>{const v=real(i)?got1(i).via:0;return v?'中継'+NO5[v-1]:''};
 const USE=(k,x,y,w,h,z,dark,l)=>{const on=sel.includes(k-1);put('u'+k,`<g class="b" data-use="${k}" role="button" tabindex="0" aria-pressed="${on}" aria-label="選手${k}を${on?'画面から外す':'画面に出す'}">`+r(x+.75,y+.75,w-1.5,h-1.5,on===dark?WH:dark?'transparent':on?INK:WH,`rx="6" stroke="${dark?WH:INK}" stroke-width="1.5"${on?'':' stroke-dasharray="4 3"'}`)+r(x,y,w,h,'transparent')+T(x+w/2,y+(on?0:-h*.14),h,k+'番',z,on===dark?INK:WH,'middle')+(on?'':T(x+w/2,y+h*.22,h,'出さない',Math.min(10,z*.7),dark?WH:INK,'middle'))+'</g>',l)};   // 押すたびに、出す・外すが入れ替わる
