@@ -20,12 +20,12 @@ html,body{margin:0;height:100%;background:#0c3a20;overflow:hidden}
 <div id="pic"><img alt="画面の画像"><p>画像を長押しして「写真に保存」</p><div class="pb"><button id="pv">ファイルに保存</button><button id="pc">閉じる</button></div></div>
 <script>
 // W・H は、保存する画像の大きさ
-const W=1194,XW=0,H=834,N=5,MOVE=2,HSR=18,DASH_END=16,CUT=5,OLD=3,VER='画面 v3.8　12/29 10:46更新';
+const W=1194,XW=0,H=834,N=5,MOVE=2,HSR=18,DASH_END=16,CUT=5,OLD=3,VER='画面 v3.9　12/29 10:52更新';
 // きまり：時速2km以下は止まっているとみなす／5秒より間があいたら線も距離もつながない／3秒より古い位置と速さは出さない
 
 // ===== 1. ボードとつなぐ（iPadはBluefy、パソコンはChrome）=====
 const SERVICE='6e400001-b5b3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5b3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5b3-f393-e0a9-e50e24dcca9e';   // プログラムと同じ番号
-let relay={n:[],t:-99,seen:{}};                                                    // 動いている中継の番号（受信用v2.2が2秒ごとに知らせる）
+let relay={n:[],t:-99,seen:{}},rlOpen=[true,false,false];                                                    // 動いている中継の番号（受信用v2.2が2秒ごとに知らせる）
 let board=null,buf='',say='',busy=false,linkAt=0,link=0,reAt=-99;
 async function connect(){
   if(!navigator.bluetooth){say='BluefyかChromeで開いてください';return}
@@ -47,7 +47,7 @@ function onCut(my){if(my!==link)return;board=null;say='';draw()}
 // ===== 2. 1行を読む  例：35.1234567, 138.1234567, spd:42.02, abs:1.85 =====
 const now=()=>Date.now()/1000;
 function readLine(line){
-  const dm=line.match(/^#rec:(\d+),on:([01]),con:(\d+)\s*$/);if(dm){onDev(dm);return}const rl=line.match(/^#relay:(\d*)\s*$/);if(rl){relay.n=[...rl[1]].map(Number);relay.t=now();relay.n.forEach(k=>relay.seen[k]=1);return}
+  const dm=line.match(/^#rec:(\d+),on:([01]),con:(\d+)\s*$/);if(dm){onDev(dm);return}const rl=line.match(/^#relay:(\d*)\s*$/);if(rl){relay.n=[...rl[1]].map(Number);relay.t=now();relay.n.forEach(k=>relay.seen[k]=now());return}
   const m=line.match(/^\s*(-?\d+\.\d+), (-?\d+\.\d+)((?:, [^,:]+:-?\d+(?:\.\d+)?)+)\s*$/);if(!m)return;   // 形がちがう行は使わない
   const v={};m[3].slice(2).split(', ').forEach(t=>{const k=t.lastIndexOf(':');v[t.slice(0,k)]=+t.slice(k+1)});
   if(!('spd'in v)||!('abs'in v))return;
@@ -458,9 +458,21 @@ function drawSeg(x,y,w,h,z,l=0){const a=w>200?w/2:w*50/118;put('seg',r(x+.75,y+.
 const PICKS=()=>P.slice(1).some(p=>p.L.length);
 const PK=(k,x,y,w,h,z,dark)=>{const i=k-1,on=i===solo(),c=check(i).k,t=!real(i)?'なし':c==='ok'?'GPS OK':c==='gps'?'GPS待ち':c==='acc'?'GPS OK':'とぎれ',f=real(i)?(on===dark?INK:WH):dark?'#8fa79a':'#6d7d74';
   put('k'+k,`<g class="b" ${real(i)?`data-pick="${i}"`:'data-act="none"'} role="button" tabindex="0" aria-pressed="${on}" aria-label="選手${k}を見る（${t}）">`+r(x+.75,y+.75,w-1.5,h-1.5,on?(dark?WH:INK):dark?DK:WH,`rx="6" stroke="${dark?WH:INK}" stroke-width="1.5"${real(i)?'':' stroke-dasharray="4 3"'}`)+r(x,y,w,h,'transparent')+T(x+w/2,y-h*.14,h,k+'番',z,real(i)?(on?(dark?INK:WH):dark?WH:INK):f,'middle')+T(x+w/2,y+h*.24,h,t,Math.min(z*.72,w/4.4),real(i)?(on?(dark?INK:WH):dark?WH:INK):f,'middle')+'</g>')};
-// 中継の様子。白＝動いている、赤＝前は動いていたのに、いま知らせがない
-function drawRelay(x,y,z,a){const K=Object.keys(relay.seen).map(Number).sort();if(!board||!K.length){put('rl','');return}
-  const d=z*1.5,w=mw('中継',z)+6+K.length*(d+4),x0=a==='end'?x-w:x;put('rl',T(x0,y,d,'中継',z,WH)+K.map((k,i)=>{const on=now()-relay.t<6&&relay.n.includes(k),cx=x0+mw('中継',z)+6+i*(d+4)+d/2;return`<circle cx="${cx.toFixed(1)}" cy="${y+d/2}" r="${d/2}" fill="${on?WH:RD}" stroke="#fff" stroke-width="1.5"/>`+T(cx,y,d,k,z,on?INK:WH,'middle')}).join(''))}
+// 中継の様子。1〜3は、いつも出す。白＝動いている、赤＝切れた、点線＝まだ知らせがない。押すと、くわしい欄が開く・閉じる
+const relOld=()=>!!board&&sumB()&&relay.t<linkAt&&now()-linkAt>7;            // 中継の知らせを出さない、前の版の受信ボード
+const relOK=()=>!!board&&(relay.t>=linkAt||relOld());
+const relK=()=>[...new Set([1,2,3,...Object.keys(relay.seen).map(Number)])].sort();
+const relS=k=>now()-relay.t<6&&relay.n.includes(k)?'on':relay.seen[k]?'off':'yet';
+const relP=k=>P.map((p,i)=>i).filter(i=>P[i].raw.slice(-6).some(a=>now()-a[0]<6&&a[3].via===k));        // この6秒に、この中継を通った選手
+function drawRelay(x,y,z,a,q){if(!relOK()){put('rl','');put('rlp','');return}
+  const K=relOld()?[]:relK(),d=z*1.5,w=mw('中継',z)+6+(K.length?K.length*(d+4):mw('なし',z)+4),x0=a==='end'?x-w:x,on=rlOpen[view];
+  put('rl',`<g class="b" data-act="relay" role="button" tabindex="0" aria-expanded="${on}" aria-label="中継の様子を${on?'閉じる':'開く'}">`+r(x0-6,y-10,w+10,d+20,'transparent')+T(x0,y,d,'中継',z,WH)+(K.length?K.map((k,i)=>{const s=relS(k),cx=x0+mw('中継',z)+6+i*(d+4)+d/2;return`<circle cx="${cx.toFixed(1)}" cy="${y+d/2}" r="${d/2}" fill="${s==='on'?WH:s==='off'?RD:'none'}" stroke="#fff" stroke-width="1.5"${s==='yet'?' stroke-dasharray="3 3"':''}/>`+T(cx,y,d,k,z,s==='on'?INK:WH,'middle')}).join(''):T(x0+mw('中継',z)+6,y,d,'なし',z,WH))+'</g>');
+  if(!on){put('rlp','');return}
+  const[X,Y,W1,h,f]=q,L=f*1.2,n=Math.max(1,K.length),H1=L*2+n*h+(relOld()?h*.6:0);let o=r(X,Y,W1,H1,WH,`rx="6" stroke="${INK}" stroke-width="1.5"`)+T(X+12,Y+4,L*1.7,'中継の様子',f,INK)+T(X+W1-12,Y+4,L*1.7,'閉じる',f*.9,INK,'end');
+  if(relOld())o+=T(X+12,Y+L*2,h*.7,'つないだ受信ボードが、前の版です',f,RD)+T(X+12,Y+L*2+h*.7,h*.7,'もう1つのSchooMy_Rugbyを選び直す',f,INK);
+  else K.forEach((k,i)=>{const y=Y+L*1.8+i*h,s=relS(k),p=relP(k).map(i=>NO5[i]).join('');o+=r(X+12,y,W1-24,1,RL)+T(X+12,y,h,'中継'+k,f*1.1,INK)+CP(X+12+f*10.4,y+h/2-f*.75,f*1.5,s==='on'?'動いています':s==='off'?'切れています':'まだ',f*.9,s==='on'?GR:s==='off'?RD:GY,s==='yet'?INK:WH,f*5.8)
+    +T(X+W1-12,y,h,s==='on'?(p?p+'が通っています':'通る選手なし'):s==='off'?sec1(now()-relay.seen[k])+'前まで':'電源を確かめる',f*.95,s==='off'?RD:INK,'end')});
+  put('rlp',`<g class="b" data-act="relay" role="button" tabindex="0" aria-label="中継の様子を閉じる">${o}</g>`)}
 const viaS=i=>{const v=real(i)?got1(i).via:0;return v?'中継'+NO5[v-1]:''};
 const USE=(k,x,y,w,h,z,dark,l)=>{const on=sel.includes(k-1);put('u'+k,`<g class="b" data-use="${k}" role="button" tabindex="0" aria-pressed="${on}" aria-label="選手${k}を${on?'画面から外す':'画面に出す'}">`+r(x+.75,y+.75,w-1.5,h-1.5,on===dark?WH:dark?'transparent':on?INK:WH,`rx="6" stroke="${dark?WH:INK}" stroke-width="1.5"${on?'':' stroke-dasharray="4 3"'}`)+r(x,y,w,h,'transparent')+T(x+w/2,y+(on?0:-h*.14),h,k+'番',z,on===dark?INK:WH,'middle')+(on?'':T(x+w/2,y+h*.22,h,'出さない',Math.min(10,z*.7),dark?WH:INK,'middle'))+'</g>',l)};   // 押すたびに、出す・外すが入れ替わる
 
@@ -605,7 +617,7 @@ function dLow(S){const rx=VW-Math.max(12,SR),d=rx-793,px=rx-278,A=VH-60,X=x=>x+d
     else if(m.arm){if(m.arm.length>1)t('tk',527,226-sh,16,m.arm[0],15,RD);else put('tk',ticks(X(527),225-sh,13,266,m,11,INK,b.gap),1);t('hint',527,(m.arm.length>1?243:241)-sh,18,m.arm[m.arm.length-1],15,RD)}
     else{put('tk',s?ticks(X(527),225-sh,13,266,m,11,INK,b.gap):'',1);H(m.hint,241,14)}}
   if(!many&&S.real&&PICKS())[1,2,3,4,5].forEach((k,i)=>PK(k,x0+4+i*50,54,46,44,14,true));
-  if(!nr)drawRelay(sg+128,14,13);drawNext(S,X(527),A,266,48)}
+  if(!nr)drawRelay(sg+128,14,13,'start',[x0+4,!many&&S.real&&PICKS()?104:56,330,34,12.5]);drawNext(S,X(527),A,266,48)}
 // 結果・全員の表
 function table5(A,x,yh,y,st,k,z){const c=[90,154,210,266].map(v=>x+v*k),w=266*k;return['動いた距離','高速走','最高km/h','ダッシュ'].map((t,i)=>T(c[i],yh,13*Math.min(k,1.3),t,11*Math.min(k,1.3),INK,'end')).join('')+A.map((s,i)=>{const Y=y+i*st;if(!s)return DOT(x,Y,st-1,sel[i],z*.6)+T(x+z*1.6,Y,st-1,'記録がありません',z*.8);const ok=good(s);
   return(i?r(x,Y-.5,w,1,RL):'')+DOT(x,Y,st-1,sel[i],z*.6)+NM(c[0],Y,st-1,ok?f0(s.D):'--',z,'m',z*.75,INK,'end')+NM(c[1],Y,st-1,ok?f0(s.H):'--',z,'m',z*.75,INK,'end')+NM(c[2],Y,st-1,s.vm===null?'--':s.vm.toFixed(1),z,'',0,INK,'end')+NM(c[3],Y,st-1,ok?s.K:'--',z,'回',z*.75,INK,'end')}).join('')}
@@ -656,12 +668,12 @@ function dTall(S){const P1=mode==='padP',mg=P1?24:10,kx=(VW-mg*2)/373,X=x=>mg+(x
   const yy=small?v0+vh+8:py,l=small?1:0,z=P1?18:14;if(small)put('pb',r(0,v0+vh,VW,70,DK),1);
   if(segUp){drawSeg(E-118*Math.min(1,kx),90,118*Math.min(1,kx),44,14);if(many){const u=(E-mg-24)/5;[1,2,3,4,5].forEach((k,i)=>USE(k,mg+i*(u+6),yy,u,ph,z,true,l))}}   // つなぐ前は、「1人／2〜5人」を上の右の見える所に置く
   else if(many){const w=118*(P1?1.8:kx<1?1:kx),u=(E-mg-w-(P1?16:8))/5-6;drawSeg(mg,yy,w,ph,z,l);[1,2,3,4,5].forEach((k,i)=>USE(k,mg+w+(P1?16:8)+6+i*(u+6)-(i?0:0),yy,u,ph,z,true,l))}else if(S.real&&PICKS()){const w=118*(P1?1.8:kx<1?1:kx),u=(E-mg-w-(P1?16:8))/5-6;drawSeg(mg,yy,w,ph,z,l);[1,2,3,4,5].forEach((k,i)=>PK(k,mg+w+(P1?16:8)+6+i*(u+6),yy,u,ph,z,true))}else drawSeg(mg,yy,E-mg,ph,z,l);
-  drawRelay(P1?VW/2-60:E,P1?5:3,P1?15:13,P1?'start':'end')}
+  drawRelay(P1?VW/2-60:E,P1?5:3,P1?15:13,P1?'start':'end',P1?[24,lt+12,440,46,16]:[mg,lt+8,E-mg,36,13])}
 
 // ----- iPad横・パソコン -----
 const WRAP=(x,y,lh,w,s,z,f)=>{if(s.includes('\u200b')&&mw(s.replaceAll('\u200b',''),z)>w)return s.split('\u200b').map((t,i)=>T(x,y+i*lh,lh,t,z,f)).join('');s=s.replaceAll('\u200b','');const L=[''];for(const c of s.split(/(?<=[、。）])|(?=[（「])/))(mw(L[L.length-1]+c,z)<=w||!L[L.length-1])?L[L.length-1]+=c:L.push(c);return L.map((t,i)=>T(x,y+i*lh,lh,t,z,f)).join('')};
 function dPad(S){const f=VH/834,TB=Math.round(82*f),PW=Math.max(354*f,335),px=VW-PW,ix=px+24,iw=PW-48,E=VW-24,A=VH-60-Math.max(12,12/VK),bh=Math.max(46,44/VK),m0=VW-394*f,lx0=(px-m0)/2,my=150*f;
-  put('band','');const bg=drawBand(S,{x:E,a:'end',y:4,h:TB-34,z:17,zb:board&&Object.keys(relay.seen).length?23:28,vx:E,vy:TB-27,vh:18,vz:12,bx:E-272,bw:84});OUT[0][1]=r(0,0,VW,VH,DK)+r(0,0,VW,TB,bg)+T(24,0,TB,'ラグビーの軌跡',22,WH);
+  put('band','');const bg=drawBand(S,{x:E,a:'end',y:4,h:TB-34,z:17,zb:relOK()?23:28,vx:E,vy:TB-27,vh:18,vz:12,bx:E-272,bw:84});OUT[0][1]=r(0,0,VW,VH,DK)+r(0,0,VW,TB,bg)+T(24,0,TB,'ラグビーの軌跡',22,WH);
   const ty=(TB-bh)/2;drawTabs([[206,106],[316,92],[412,132]],ty,bh,17);drawSeg(566,ty,150,bh,17);put('white',r(px,TB,PW,VH-TB,WH));SC=null;
   const mp=(x,y,w,h)=>({B:[x,y,w,h],x0:x,F:[x+22,y+22,w-44,h-62],K:[x+22,y+12,w-44,h-48],lb:y+h-28,lx:x+22,rr:x+w-22,z:16,zm:26,R:17,gx:x+w*.14,gr:31,gn:38,gt:x+w*.14+90,gz:44,gy:(h-300)/2,gs:119,gh:h});
   const t=(k,...a)=>put(k,T(...a)),HI=(h,y)=>put('hint',h&&h[0]?WRAP(ix,y,24,iw,h[0],18,h[1]?RD:INK):'');
@@ -691,7 +703,7 @@ function dPad(S){const f=VH/834,TB=Math.round(82*f),PW=Math.max(354*f,335),px=VW
     put('hint',m.arm?m.arm.map((t,k)=>T(ix,y+328+k*26,24,t,18,RD)).join(''):m.hint[0]?WRAP(ix,y+328,24,iw,m.hint[0],18,m.hint[1]?RD:INK):'');
     const cy=my+483*f,b=bars(lx0+8,cy+36,m0-16,VH-cy-66,m.M,m.tp,1);put('ch',s?T(lx0+8,cy+8,22,m.bt,16,WH)+T(lx0+m0-8,cy+8,22,m.top,16,WH,'end')+b.o+ticks(lx0+8,VH-26,20,m0-16,m,14,WH,b.gap):'')}
   if(!many&&S.real&&PICKS()){const u=(iw-24)/5;[1,2,3,4,5].forEach((k,i)=>PK(k,ix+i*(u+6),A-56,u,46,16,false))}
-  drawRelay(728,(TB-24)/2,16);drawNext(S,ix,A,iw,60)}
+  drawRelay(728,(TB-24)/2,16,'start',[24,view===0?154+(VH-728)*16/60:my+12,430,46,16]);drawNext(S,ix,A,iw,60)}
 
 // ----- 変わった所だけ差しかえる（押している間に、ボタンが消えないように）-----
 const KEY=['',''],HTM=[{},{}];
@@ -709,7 +721,7 @@ const stamp=d=>{const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+
 async function save(file){                                               // iPadは共有の画面から「ファイルに保存」
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return true}catch(e){if(e.name==='AbortError')return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();return true}
-const ACT={none(){},
+const ACT={none(){},relay(){rlOpen[view]=!rlOpen[view]},
   connect,again,demo(){demoOn()},demooff(){demoOff()},solo(){many=false;who=-1},multi(){many=true;who=-1},goconn(){view=0;who=-1},rec(){if(twice('rec')){want=5;claim()}},cutc(){if(twice('cutc')&&board)board.gatt.disconnect()},smp(){smp=!smp},golive(){view=1},
   start(){if(lost()||!board)return;ses={t0:now(),t1:0,base:last()};csvOK=false},end(){if(!twice('end'))return;ses.t1=now();view=2;who=-1;keep()},
   uncal(){if(twice('uncal'))cal=null},calx(){calStep=0;note=''},
